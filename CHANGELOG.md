@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.97.10
+
+* `StoreService::publishToSourcing(array $data)` (S20-4879): posts a car + listing
+  bundle to storefront-api's `POST /v4/sourcing/publish`. Mirrors `publishToMarketPlace`:
+  one call upserts the shadow car (features, assessments, uploads) and creates-or-updates
+  a Live dealer-owned sourcing listing keyed on `(car_id, creator)`, so repeat publishes
+  are idempotent. Accepts `auction`, `starting_price`, `selling_price`, `currency`,
+  `listing_type`, `allowed_clients` on top of the bundle fields.
+
 ## 1.97.9
 
 * `StoreService::syncHotDealPreferences` (S20-4972): `brands` is now an array of
