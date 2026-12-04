@@ -39,7 +39,7 @@ class StoreServicePublishToSourcingTest extends TestCase
     private function payload(): array
     {
         return [
-            'car'             => ['id' => self::CAR_ID, 'brand' => 'Toyota'],
+            'car'             => ['id' => self::CAR_ID, 'brand' => 'Toyota', 'model' => 'Corolla'],
             'assessments'     => [],
             'features'        => [],
             'uploads'         => [],
@@ -104,19 +104,19 @@ class StoreServicePublishToSourcingTest extends TestCase
     {
         Http::fake([
             self::STORE_API.'/v4/sourcing/publish' => Http::response(
-                ['message' => 'The car field is required.'],
+                ['message' => 'The car.model field is required.'],
                 422,
             ),
         ]);
 
         $payload = $this->payload();
-        unset($payload['car']);
+        unset($payload['car']['model']);
 
         try {
             (new StoreService())->publishToSourcing($payload);
             $this->fail('Expected ShekelInvalidArgumentException to be thrown.');
         } catch (ShekelInvalidArgumentException $e) {
-            $this->assertSame('The car field is required.', $e->getMessage());
+            $this->assertSame('The car.model field is required.', $e->getMessage());
             $this->assertSame(422, $e->getCode());
         }
     }
