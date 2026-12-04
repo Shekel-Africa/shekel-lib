@@ -35,6 +35,15 @@ class StoreService extends ShekelBaseService
         return $this->handleRequest($this->client->post("/marketplace/publish", $data));
     }
 
+    /**
+     * @param array{car: array, assessments?: array, features?: array, uploads?: array,
+     *     auction?: ?string, starting_price?: numeric|null, selling_price?: numeric|null,
+     *     currency?: ?string, listing_type?: ?string, allowed_clients?: array} $data
+     */
+    public function publishToSourcing(array $data) {
+        return $this->handleRequest($this->client->post("/sourcing/publish", $data));
+    }
+
     public function getAuctionOrderById(string $id) {
         return $this->handleRequest($this->client->get("/auction/orders/$id"));
     }
