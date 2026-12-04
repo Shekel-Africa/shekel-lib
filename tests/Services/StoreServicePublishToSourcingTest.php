@@ -100,6 +100,27 @@ class StoreServicePublishToSourcingTest extends TestCase
         $this->assertSame('live', $response->json('data.status'));
     }
 
+    public function test_it_throws_422_when_required_field_is_missing(): void
+    {
+        Http::fake([
+            self::STORE_API.'/v4/sourcing/publish' => Http::response(
+                ['message' => 'The car field is required.'],
+                422,
+            ),
+        ]);
+
+        $payload = $this->payload();
+        unset($payload['car']);
+
+        try {
+            (new StoreService())->publishToSourcing($payload);
+            $this->fail('Expected ShekelInvalidArgumentException to be thrown.');
+        } catch (ShekelInvalidArgumentException $e) {
+            $this->assertSame('The car field is required.', $e->getMessage());
+            $this->assertSame(422, $e->getCode());
+        }
+    }
+
     public function test_it_throws_when_the_upstream_fails(): void
     {
         Http::fake([
