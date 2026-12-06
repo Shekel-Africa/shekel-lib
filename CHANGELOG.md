@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.97.11
+
+* `CarService::valuate(array $spec)` and `CarService::pollValuation(string $reference)`
+  (S20-4979): proxy car-api's new `POST /v3/admin/valuation/by-spec` and
+  `GET /v3/admin/valuation/by-spec/{reference}`. `valuate` submits a spec
+  (`brand`, `model`, `year` + optional `trim`, `mileage_km`, `condition`,
+  `fuel_type`, `gear_type`, `colour`, `region`) and returns either a cached
+  completed valuation or `{reference, status}` for the caller to poll.
+  `pollValuation` reads the estimator result for a reference. Both go through
+  the admin S2S auth stack (`s2sAuth:car.valuation.write`/`.read`).
+
 ## 1.97.10
 
 * `StoreService::publishToSourcing(array $data)` (S20-4879): posts a car + listing

@@ -130,4 +130,19 @@ class CarService extends ShekelBaseService {
         $url = "/cars/swap";
         return $this->handleRequest($this->client->post($url, $data));
     }
+
+    /**
+     * Submit a spec-based market valuation (no car record required).
+     *
+     * @param array{brand:string,model:string,year:int,trim?:string,mileage_km?:int,condition?:string,fuel_type?:string,gear_type?:string,colour?:string,region?:string} $spec
+     */
+    public function valuate(array $spec) {
+        $url = "/admin/valuation/by-spec";
+        return $this->handleRequest($this->client->post($url, $spec));
+    }
+
+    public function pollValuation(string $reference) {
+        $url = "/admin/valuation/by-spec/$reference";
+        return $this->handleRequest($this->client->get($url));
+    }
 }
