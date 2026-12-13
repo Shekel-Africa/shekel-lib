@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Log;
  * configured. It is honoured only when all of these hold, checked on every call:
  *  - config('shekel.testing_mode.enabled') === true (a boolean; the string "true" is off);
  *  - config('app.env') === 'staging' (an allow-list, not "anything but production");
- *  - config('shekel.testing_mode.token_sha256') is a non-empty string, and hash_equals() it with
- *    sha256(token).
+ *  - config('shekel.testing_mode.token_sha256') is exactly 64 lowercase hex characters, and
+ *    hash_equals() it with sha256(token), for a token of 32 to 512 characters.
  * Production therefore ignores the header whatever its config says.
  */
 final class TestingMode
@@ -22,7 +22,8 @@ final class TestingMode
     public const CONFIG_KEY = 'shekel.testing_mode';
     public const BCC_DOMAIN = 'shekel.africa';
 
-    // Longer values are refused without hashing.
+    // Shorter or longer values are refused without hashing.
+    public const MIN_TOKEN_LENGTH = 32;
     private const MAX_TOKEN_LENGTH = 512;
 
     private static ?string $token = null;
@@ -40,7 +41,7 @@ final class TestingMode
     /**
      * Activate for the given raw token. A wrong, missing or empty token deactivates.
      */
-    public static function activate(?string $token): bool
+    public static function activate(#[\SensitiveParameter] ?string $token): bool
     {
         self::$token = self::matches($token) ? $token : null;
 
@@ -98,9 +99,20 @@ final class TestingMode
         return strtolower($domain) === self::BCC_DOMAIN;
     }
 
-    private static function matches(?string $token): bool
+    /**
+     * The configured digest is set but is not exactly 64 lowercase hex characters (so the mode is off).
+     */
+    public static function digestMalformed(): bool
     {
-        if ($token === null || $token === '' || strlen($token) > self::MAX_TOKEN_LENGTH || !self::enabled()) {
+        $digest = config(self::CONFIG_KEY.'.token_sha256');
+
+        return is_string($digest) && $digest !== '' && self::digest() === null;
+    }
+
+    private static function matches(#[\SensitiveParameter] ?string $token): bool
+    {
+        if ($token === null || strlen($token) < self::MIN_TOKEN_LENGTH || strlen($token) > self::MAX_TOKEN_LENGTH
+            || !self::enabled()) {
             return false;
         }
 
@@ -110,10 +122,7 @@ final class TestingMode
     private static function digest(): ?string
     {
         $digest = config(self::CONFIG_KEY.'.token_sha256');
-        if (!is_string($digest) || ($digest = strtolower(trim($digest))) === '') {
-            return null;
-        }
 
-        return $digest;
+        return is_string($digest) && preg_match('/\A[0-9a-f]{64}\z/', $digest) === 1 ? $digest : null;
     }
 }

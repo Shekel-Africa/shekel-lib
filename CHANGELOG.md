@@ -9,7 +9,11 @@
   `Testing\RestoreTestingMode` for queued jobs, a `MessageSending` BCC listener
   (`TESTING_MODE_BCC`, `@shekel.africa` only). The v3/v4 service clients add or strip
   `X-Shekel-Testing` per send. The header and the `shekel_testing` cookie are redacted
-  from Sentry, Telescope and `RedactsAuthorization`. See README.
+  from Sentry, Telescope and `RedactsAuthorization` (use
+  `RedactsAuthorization::sentryBeforeSend` as Sentry `before_send`). The header is only sent
+  to the service's own origin, never across a redirect to another one. Tokens must be 32 to
+  512 characters; the digest must be 64 lowercase hex characters (otherwise off, with a boot
+  warning). Token parameters are `#[\SensitiveParameter]`. See README.
 
 ## 1.97.11
 

@@ -15,6 +15,7 @@ use Illuminate\Support\ServiceProvider;
 class TestingModeServiceProvider extends ServiceProvider
 {
     private static bool $sentryProcessorAdded = false;
+    private static bool $telescopeFilterAdded = false;
 
     public function register()
     {
@@ -24,6 +25,11 @@ class TestingModeServiceProvider extends ServiceProvider
     public function boot()
     {
         $this->registerRedaction();
+
+        if (config(TestingMode::CONFIG_KEY.'.enabled') === true && config('app.env') === 'staging'
+            && TestingMode::digestMalformed()) {
+            Log::warning('Shekel testing mode is off: TESTING_MODE_TOKEN_SHA256 must be exactly 64 lowercase hex characters');
+        }
 
         if (!TestingMode::enabled()) {
             return;
@@ -54,6 +60,11 @@ class TestingModeServiceProvider extends ServiceProvider
         }
         if (class_exists(\Laravel\Telescope\Telescope::class) && method_exists(\Laravel\Telescope\Telescope::class, 'hideRequestHeaders')) {
             \Laravel\Telescope\Telescope::hideRequestHeaders([strtolower(TestingMode::HEADER)]);
+            // Telescope has no cookie hiding; a filter (append-only, always true) scrubs the Cookie header.
+            if (!self::$telescopeFilterAdded && method_exists(\Laravel\Telescope\Telescope::class, 'filter')) {
+                \Laravel\Telescope\Telescope::filter(\Closure::fromCallable([TestingModeRedaction::class, 'telescopeEntry']));
+                self::$telescopeFilterAdded = true;
+            }
         }
     }
 }

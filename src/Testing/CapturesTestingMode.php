@@ -16,6 +16,11 @@ trait CapturesTestingMode
     protected function captureTestingMode(): void
     {
         $token = TestingMode::token();
-        $this->testingModeToken = $token === null ? null : Crypt::encryptString($token);
+        $this->testingModeToken = $token === null ? null : self::encryptTestingModeToken($token);
+    }
+
+    private static function encryptTestingModeToken(#[\SensitiveParameter] string $token): string
+    {
+        return Crypt::encryptString($token);
     }
 }

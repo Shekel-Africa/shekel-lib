@@ -50,6 +50,18 @@ final class TestingModeRedaction
         return $event;
     }
 
+    /**
+     * Telescope filter: scrubs the header and cookie from a recorded entry in place, and keeps it.
+     */
+    public static function telescopeEntry($entry): bool
+    {
+        if (is_object($entry) && isset($entry->content) && is_array($entry->content)) {
+            $entry->content = self::request($entry->content);
+        }
+
+        return true;
+    }
+
     private static function cookieHeader(string $value): string
     {
         return preg_replace('/(^|;\s*)('.preg_quote(TestingMode::COOKIE, '/').')=[^;]*/i', '$1$2='.self::REDACTED, $value) ?? $value;

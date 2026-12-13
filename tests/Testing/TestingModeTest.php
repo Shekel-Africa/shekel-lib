@@ -15,13 +15,6 @@ class TestingModeTest extends TestingModeTestCase
         $this->assertSame(self::TOKEN, TestingMode::token());
     }
 
-    public function test_an_uppercase_digest_is_accepted(): void
-    {
-        config()->set('shekel.testing_mode.token_sha256', strtoupper(hash('sha256', self::TOKEN)));
-
-        $this->assertTrue(TestingMode::activate(self::TOKEN));
-    }
-
     public function test_a_wrong_token_does_not_activate(): void
     {
         $this->assertFalse(TestingMode::activate('wrong-token'));
