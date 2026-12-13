@@ -83,7 +83,7 @@ class ShekelServiceProvider extends ServiceProvider {
 
     public function register() {
         $this->app->register(\Shekel\ShekelLib\ServiceAuth\ServiceAuthServiceProvider::class);
-        // Staging-only testing mode (S20-4677); inert unless enabled on staging.
+        // Staging testing mode (S20-4677), gated by TestingMode::ENVIRONMENTS.
         $this->app->register(\Shekel\ShekelLib\Testing\TestingModeServiceProvider::class);
 
         $this->commands([

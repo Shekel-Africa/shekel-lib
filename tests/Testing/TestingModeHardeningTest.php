@@ -121,14 +121,27 @@ class TestingModeHardeningTest extends TestingModeTestCase
         ];
     }
 
-    public function test_boot_warns_about_a_malformed_digest(): void
+    /** @dataProvider allowedEnvironments */
+    public function test_boot_warns_about_a_malformed_digest_in_an_allowed_environment(string $env): void
     {
+        config()->set('app.env', $env);
         config()->set('shekel.testing_mode.token_sha256', strtoupper(hash('sha256', self::TOKEN)));
         Log::spy();
 
         (new TestingModeServiceProvider($this->app))->boot();
 
         Log::shouldHaveReceived('warning')->once()->withArgs(fn ($message) => str_contains($message, '64 lowercase hex'));
+    }
+
+    public function test_boot_does_not_warn_about_a_malformed_digest_in_production(): void
+    {
+        config()->set('app.env', 'production');
+        config()->set('shekel.testing_mode.token_sha256', 'invalid-digest');
+        Log::spy();
+
+        (new TestingModeServiceProvider($this->app))->boot();
+
+        Log::shouldNotHaveReceived('warning');
     }
 
     // 4. Telescope: header hidden, cookie scrubbed.

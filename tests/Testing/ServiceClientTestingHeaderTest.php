@@ -58,7 +58,7 @@ class ServiceClientTestingHeaderTest extends TestingModeTestCase
         $this->assertSame([[self::TOKEN]], $this->seen);
     }
 
-    public function test_the_header_is_never_sent_outside_staging(): void
+    public function test_the_header_is_never_sent_in_production(): void
     {
         $service = new CarService();
         TestingMode::activate(self::TOKEN);

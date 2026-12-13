@@ -7,8 +7,11 @@ use Shekel\ShekelLib\Testing\TestingMode;
 
 class TestingModeTest extends TestingModeTestCase
 {
-    public function test_the_right_token_on_staging_activates(): void
+    /** @dataProvider allowedEnvironments */
+    public function test_the_right_token_in_an_allowed_environment_activates(string $env): void
     {
+        config()->set('app.env', $env);
+
         $this->assertTrue(TestingMode::enabled());
         $this->assertTrue(TestingMode::activate(self::TOKEN));
         $this->assertTrue(TestingMode::active());
@@ -66,18 +69,33 @@ class TestingModeTest extends TestingModeTestCase
         return [['true'], [1], ['1'], ['on'], [false], [null]];
     }
 
-    /** @dataProvider notStaging */
-    public function test_any_env_other_than_staging_is_off($env): void
+    /** @dataProvider refusedEnvironments */
+    public function test_refused_environments_are_off_even_with_a_valid_token_and_digest($env): void
     {
         config()->set('app.env', $env);
 
         $this->assertFalse(TestingMode::enabled());
         $this->assertFalse(TestingMode::activate(self::TOKEN));
+        $this->assertFalse(TestingMode::active());
+        $this->assertNull(TestingMode::token());
     }
 
-    public static function notStaging(): array
+    public static function refusedEnvironments(): array
     {
-        return [['production'], ['prod'], ['local'], ['testing'], ['Staging'], ['staging '], [null]];
+        return [
+            'production' => ['production'],
+            'prod' => ['prod'],
+            'local' => ['local'],
+            'testing' => ['testing'],
+            'unlisted' => ['qa'],
+            'empty' => [''],
+            'null' => [null],
+            'boolean' => [true],
+            'uppercase staging' => ['Staging'],
+            'uppercase dev' => ['Dev'],
+            'padded staging' => ['staging '],
+            'padded dev' => ['dev '],
+        ];
     }
 
     public function test_active_rechecks_the_config(): void
