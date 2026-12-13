@@ -6,7 +6,9 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Config;
+use Psr\Http\Message\RequestInterface;
 use Shekel\ShekelLib\Exceptions\ShekelInvalidArgumentException;
+use Shekel\ShekelLib\Testing\TestingMode;
 use Shekel\ShekelLib\Utils\ShekelAuth;
 use Shekel\ShekelLib\Utils\SlackNotify;
 use Shekel\ShekelLib\Utils\TenantClient;
@@ -58,7 +60,47 @@ class ShekelBaseService {
         }
         $this->client = Http::WithToken($this->token)->withHeaders($headers)->withOptions([
             'allow_redirects' => ['strict' => true],
-        ])->baseUrl($this->baseUrl);
+        ])->baseUrl($this->baseUrl)->withMiddleware(self::testingModeHeader((string) $this->baseUrl));
+    }
+
+    /**
+     * Guzzle middleware decided at send time, so the cached singleton client never carries a stale
+     * value: adds X-Shekel-Testing while TestingMode is active and strips it otherwise (S20-4677).
+     *
+     * It sits inside Guzzle's redirect middleware, so it runs again for every redirect hop: the header
+     * is only sent to the service's own origin (scheme, host, port of the base URL) and is stripped
+     * from a hop to any other origin.
+     */
+    private static function testingModeHeader(string $baseUrl): callable
+    {
+        // Never throws: an unparseable base URL means the header is never forwarded.
+        try {
+            $origin = self::origin(new \GuzzleHttp\Psr7\Uri($baseUrl));
+        } catch (\Throwable $e) {
+            $origin = null;
+        }
+
+        return static function (callable $handler) use ($origin) {
+            return static function (RequestInterface $request, array $options) use ($handler, $origin) {
+                $token = $origin === null ? null : TestingMode::token();
+                $request = $token === null || self::origin($request->getUri()) !== $origin
+                    ? $request->withoutHeader(TestingMode::HEADER)
+                    : $request->withHeader(TestingMode::HEADER, $token);
+
+                return $handler($request, $options);
+            };
+        };
+    }
+
+    private static function origin(\Psr\Http\Message\UriInterface $uri): ?string
+    {
+        $scheme = strtolower($uri->getScheme());
+        $host = strtolower($uri->getHost());
+        if ($scheme === '' || $host === '') {
+            return null;
+        }
+
+        return $scheme.'://'.$host.':'.($uri->getPort() ?? ($scheme === 'https' ? 443 : 80));
     }
 
     protected function handleRequest(?Response $request) {
