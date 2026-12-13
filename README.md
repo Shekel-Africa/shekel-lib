@@ -85,6 +85,56 @@ Consumers of eligibility bind `ServiceAuth\Snapshot\EligibilityProjectionStore` 
 `Consumer\SnapshotFetcher` and `Consumer\EligibilityGuard::check($clientId, $subjectId, $action, 'new_credit'|'servicing')`.
 Listen to `Events\EligibilitySnapshotConflict` and `Events\EligibilitySnapshotRejected` for alerts.
 
+## Staging testing mode (S20-4677)
+
+Lets the automated end-to-end harness on **staging** mark its requests so emails are BCC'd to internal mailboxes
+and services can switch to test-only behaviour (messaging writes SMS to a file). It is off by default and has no
+effect anywhere but `app.env === 'staging'`.
+
+| Env | Config | Meaning |
+|---|---|---|
+| `TESTING_MODE_ENABLED` | `shekel.testing_mode.enabled` | Must be boolean `true` (the string `"true"` in config is off). |
+| `TESTING_MODE_TOKEN_SHA256` | `shekel.testing_mode.token_sha256` | Hex SHA-256 of the raw token. Empty means off. |
+| `TESTING_MODE_BCC` | `shekel.testing_mode.bcc` | Comma-separated BCC list. Only valid `@shekel.africa` addresses are used; others are dropped with a warning. |
+
+A request is testing when it carries `X-Shekel-Testing: <raw token>` and `hash_equals(digest, sha256(token))`.
+When the mode is enabled on staging the lib, by itself:
+
+- pushes `Testing\DetectTestingMode` as global middleware (resets at the start of each request and in `terminate`);
+- adds `X-Shekel-Testing` to every v3/v4 service-client call while `Testing\TestingMode::active()`, and strips it
+  otherwise (decided per send, so the singleton clients never carry a stale header);
+- BCCs every outgoing email (`MessageSending`) while active;
+- logs a warning at boot.
+
+Always, enabled or not: the header and the `shekel_testing` cookie are scrubbed from Sentry request data (a global
+event processor, only if `sentry/sentry` is installed), hidden from Telescope request headers (if installed) and
+redacted by `ServiceAuth\Client\RedactsAuthorization`.
+
+Queued jobs do not see the request, so a job dispatched from a testing request opts in:
+
+```php
+use Shekel\ShekelLib\Testing\CapturesTestingMode;
+use Shekel\ShekelLib\Testing\RestoreTestingMode;
+
+class SendStepUpCodeJob implements ShouldQueue
+{
+    use CapturesTestingMode, Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public function __construct(/* ... */)
+    {
+        $this->captureTestingMode(); // stores the token encrypted (Crypt::encryptString), or null
+    }
+
+    public function middleware(): array
+    {
+        return [new RestoreTestingMode()]; // activates before handle(), resets in finally
+    }
+}
+```
+
+In code, `TestingMode::active()` tells whether the current request or job is testing. Jobs without the trait,
+and queued mailables, run with testing mode off.
+
 ## Tests
 
 The suite (PHPUnit + Orchestra Testbench) needs no network or database; keys are generated with openssl.

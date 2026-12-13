@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.98.0
+
+* Staging automated testing mode (S20-4677), off by default and honoured only when
+  `app.env === 'staging'`, `shekel.testing_mode.enabled === true` and
+  `TESTING_MODE_TOKEN_SHA256` is set. New `Testing\TestingMode`, `Testing\DetectTestingMode`
+  (global middleware, pushed only when enabled), `Testing\CapturesTestingMode` +
+  `Testing\RestoreTestingMode` for queued jobs, a `MessageSending` BCC listener
+  (`TESTING_MODE_BCC`, `@shekel.africa` only). The v3/v4 service clients add or strip
+  `X-Shekel-Testing` per send. The header and the `shekel_testing` cookie are redacted
+  from Sentry, Telescope and `RedactsAuthorization`. See README.
+
 ## 1.97.11
 
 * `CarService::valuate(array $spec)` and `CarService::pollValuation(string $reference)`

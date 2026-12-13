@@ -18,6 +18,8 @@ class RedactsAuthorization
     private const SENSITIVE_KEYS = [
         'authorization', 'proxy-authorization', 'x-token', 's2s', 'cookie', 'set-cookie',
         'access_token', 'refresh_token', 'id_token', 'client_secret', 'password', 'token', 'jws',
+        // Staging testing mode token (S20-4677).
+        'x-shekel-testing', 'shekel_testing',
     ];
 
     public function __invoke($record)

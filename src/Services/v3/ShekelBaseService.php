@@ -6,7 +6,9 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Config;
+use Psr\Http\Message\RequestInterface;
 use Shekel\ShekelLib\Exceptions\ShekelInvalidArgumentException;
+use Shekel\ShekelLib\Testing\TestingMode;
 use Shekel\ShekelLib\Utils\ShekelAuth;
 use Shekel\ShekelLib\Utils\SlackNotify;
 use Shekel\ShekelLib\Utils\TenantClient;
@@ -58,7 +60,25 @@ class ShekelBaseService {
         }
         $this->client = Http::WithToken($this->token)->withHeaders($headers)->withOptions([
             'allow_redirects' => ['strict' => true],
-        ])->baseUrl($this->baseUrl);
+        ])->baseUrl($this->baseUrl)->withMiddleware(self::testingModeHeader());
+    }
+
+    /**
+     * Guzzle middleware decided at send time, so the cached singleton client never carries a stale
+     * value: adds X-Shekel-Testing while TestingMode is active and strips it otherwise (S20-4677).
+     */
+    private static function testingModeHeader(): callable
+    {
+        return static function (callable $handler) {
+            return static function (RequestInterface $request, array $options) use ($handler) {
+                $token = TestingMode::token();
+                $request = $token === null
+                    ? $request->withoutHeader(TestingMode::HEADER)
+                    : $request->withHeader(TestingMode::HEADER, $token);
+
+                return $handler($request, $options);
+            };
+        };
     }
 
     protected function handleRequest(?Response $request) {
