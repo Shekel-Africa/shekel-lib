@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.98.1
 
 * Honour staging testing mode when `app.env` is `dev`, the value used by staging hosts, or `staging` (S20-4677).
 
