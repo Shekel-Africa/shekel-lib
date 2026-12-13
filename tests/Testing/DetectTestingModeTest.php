@@ -23,7 +23,7 @@ class DetectTestingModeTest extends TestingModeTestCase
         $this->assertTrue($this->app->make(Kernel::class)->hasMiddleware(DetectTestingMode::class));
     }
 
-    public function test_it_is_not_pushed_outside_staging(): void
+    public function test_it_is_not_pushed_in_production(): void
     {
         $kernel = $this->freshKernel();
         config()->set('app.env', 'production');
@@ -48,6 +48,17 @@ class DetectTestingModeTest extends TestingModeTestCase
         $this->getJson('/probe', [TestingMode::HEADER => self::TOKEN])->assertJson(['active' => true]);
 
         // terminate() reset it.
+        $this->assertFalse(TestingMode::active());
+    }
+
+    public function test_a_valid_header_activates_on_dev(): void
+    {
+        $this->freshKernel();
+        config()->set('app.env', 'dev');
+
+        (new TestingModeServiceProvider($this->app))->boot();
+
+        $this->getJson('/probe', [TestingMode::HEADER => self::TOKEN])->assertJson(['active' => true]);
         $this->assertFalse(TestingMode::active());
     }
 

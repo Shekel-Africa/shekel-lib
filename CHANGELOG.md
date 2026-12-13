@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.98.1
+
+* Honour staging testing mode when `app.env` is `dev`, the value used by staging hosts, or `staging` (S20-4677).
+
 ## 1.98.0
 
 * Staging automated testing mode (S20-4677), off by default and honoured only when

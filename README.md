@@ -88,18 +88,19 @@ Listen to `Events\EligibilitySnapshotConflict` and `Events\EligibilitySnapshotRe
 ## Staging testing mode (S20-4677)
 
 Lets the automated end-to-end harness on **staging** mark its requests so emails are BCC'd to internal mailboxes
-and services can switch to test-only behaviour (messaging writes SMS to a file). It is off by default and has no
-effect anywhere but `app.env === 'staging'`.
+and services can switch to test-only behaviour (messaging writes SMS to a file). It is off by default and can
+only be enabled when `app.env` is exactly `staging` or `dev` (`TestingMode::ENVIRONMENTS`). Staging hosts use
+`APP_ENV=dev`.
 
 | Env | Config | Meaning |
 |---|---|---|
 | `TESTING_MODE_ENABLED` | `shekel.testing_mode.enabled` | Must be boolean `true` (the string `"true"` in config is off). |
-| `TESTING_MODE_TOKEN_SHA256` | `shekel.testing_mode.token_sha256` | SHA-256 of the raw token: exactly 64 lowercase hex characters. Empty means off; any other format means off with a warning at boot. |
+| `TESTING_MODE_TOKEN_SHA256` | `shekel.testing_mode.token_sha256` | SHA-256 of the raw token as exactly 64 lowercase hex characters. An empty value keeps the mode off. A malformed non-empty value also logs a warning at boot when the flag is on in an allowed environment. |
 | `TESTING_MODE_BCC` | `shekel.testing_mode.bcc` | Comma-separated BCC list. Only valid `@shekel.africa` addresses are used; others are dropped with a warning. |
 
 A request is testing when it carries `X-Shekel-Testing: <raw token>` (32 to 512 characters) and
 `hash_equals(digest, sha256(token))`.
-When the mode is enabled on staging the lib, by itself:
+When the mode is enabled, the lib:
 
 - prepends `Testing\DetectTestingMode` as the outermost global middleware (resets at the start of each request,
   in `finally` around the rest of the pipeline, and in `terminate` as a fallback);

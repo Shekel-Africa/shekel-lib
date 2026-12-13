@@ -3,9 +3,8 @@
 /*
  * Staging automated testing mode (S20-4677). Merged under config('shekel.testing_mode').
  *
- * Off by default and everywhere except app.env === 'staging'. Only services that set these are affected
- * (authentication-api and messaging on staging). Add a 'testing_mode' array to config/shekel.php to
- * override any key.
+ * Off by default. TestingMode::ENVIRONMENTS allows app.env values 'staging' and 'dev'.
+ * Add a 'testing_mode' array to config/shekel.php to override any key.
  */
 
 return [

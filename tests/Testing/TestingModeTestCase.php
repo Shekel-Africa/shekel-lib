@@ -15,6 +15,11 @@ abstract class TestingModeTestCase extends Orchestra
     public const TOKEN = 'fake-testing-token-for-unit-tests-only';
     public const BCC = ['qa+staging-testing@shekel.africa', 'dev+staging-testing@shekel.africa'];
 
+    public static function allowedEnvironments(): array
+    {
+        return ['staging' => ['staging'], 'dev' => ['dev']];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

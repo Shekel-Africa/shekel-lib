@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Wires staging testing mode (S20-4677). Registered by ShekelServiceProvider. Does nothing unless
- * TestingMode::enabled(), i.e. enabled === true, app.env === 'staging' and a digest is set.
+ * Registered by ShekelServiceProvider for staging testing mode (S20-4677).
+ * Redaction is always registered. Middleware and listeners are registered when TestingMode::enabled().
+ * The malformed digest warning uses the same TestingMode::ENVIRONMENTS allow-list.
  */
 class TestingModeServiceProvider extends ServiceProvider
 {
@@ -31,7 +32,8 @@ class TestingModeServiceProvider extends ServiceProvider
     {
         $this->registerRedaction();
 
-        if (config(TestingMode::CONFIG_KEY.'.enabled') === true && config('app.env') === 'staging'
+        if (config(TestingMode::CONFIG_KEY.'.enabled') === true
+            && in_array(config('app.env'), TestingMode::ENVIRONMENTS, true)
             && TestingMode::digestMalformed()) {
             Log::warning('Shekel testing mode is off: TESTING_MODE_TOKEN_SHA256 must be exactly 64 lowercase hex characters');
         }

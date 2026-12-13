@@ -5,12 +5,12 @@ namespace Shekel\ShekelLib\Testing;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Staging-only automated testing mode (S20-4677): state for the current request or job.
+ * Staging automated testing mode (S20-4677), with state for the current request or job.
  *
  * A request is "testing" when it carries X-Shekel-Testing with the raw token whose SHA-256 digest is
  * configured. It is honoured only when all of these hold, checked on every call:
  *  - config('shekel.testing_mode.enabled') === true (a boolean; the string "true" is off);
- *  - config('app.env') === 'staging' (an allow-list, not "anything but production");
+ *  - config('app.env') is in self::ENVIRONMENTS;
  *  - config('shekel.testing_mode.token_sha256') is exactly 64 lowercase hex characters, and
  *    hash_equals() it with sha256(token), for a token of 32 to 512 characters.
  * Production therefore ignores the header whatever its config says.
@@ -21,6 +21,7 @@ final class TestingMode
     public const COOKIE = 'shekel_testing';
     public const CONFIG_KEY = 'shekel.testing_mode';
     public const BCC_DOMAIN = 'shekel.africa';
+    public const ENVIRONMENTS = ['staging', 'dev'];
 
     // Shorter or longer values are refused without hashing.
     public const MIN_TOKEN_LENGTH = 32;
@@ -34,7 +35,7 @@ final class TestingMode
     public static function enabled(): bool
     {
         return config(self::CONFIG_KEY.'.enabled') === true
-            && config('app.env') === 'staging'
+            && in_array(config('app.env'), self::ENVIRONMENTS, true)
             && self::digest() !== null;
     }
 
