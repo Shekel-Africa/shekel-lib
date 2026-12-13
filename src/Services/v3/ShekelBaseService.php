@@ -73,12 +73,17 @@ class ShekelBaseService {
      */
     private static function testingModeHeader(string $baseUrl): callable
     {
-        $origin = self::origin(new \GuzzleHttp\Psr7\Uri($baseUrl));
+        // Never throws: an unparseable base URL means the header is never forwarded.
+        try {
+            $origin = self::origin(new \GuzzleHttp\Psr7\Uri($baseUrl));
+        } catch (\Throwable $e) {
+            $origin = null;
+        }
 
         return static function (callable $handler) use ($origin) {
             return static function (RequestInterface $request, array $options) use ($handler, $origin) {
-                $token = TestingMode::token();
-                $request = $token === null || $origin === null || self::origin($request->getUri()) !== $origin
+                $token = $origin === null ? null : TestingMode::token();
+                $request = $token === null || self::origin($request->getUri()) !== $origin
                     ? $request->withoutHeader(TestingMode::HEADER)
                     : $request->withHeader(TestingMode::HEADER, $token);
 

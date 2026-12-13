@@ -101,7 +101,10 @@ A request is testing when it carries `X-Shekel-Testing: <raw token>` (32 to 512 
 `hash_equals(digest, sha256(token))`.
 When the mode is enabled on staging the lib, by itself:
 
-- pushes `Testing\DetectTestingMode` as global middleware (resets at the start of each request and in `terminate`);
+- prepends `Testing\DetectTestingMode` as the outermost global middleware (resets at the start of each request,
+  in `finally` around the rest of the pipeline, and in `terminate` as a fallback);
+- resets the mode at every async queue job boundary (`JobProcessing`, `JobProcessed`, `JobFailed`,
+  `JobExceptionOccurred`; sync jobs excepted), so worker state never carries from one job to the next;
 - adds `X-Shekel-Testing` to every v3/v4 service-client call while `Testing\TestingMode::active()`, and strips it
   otherwise (decided per send, so the singleton clients never carry a stale header). It is only sent to the
   service's own origin (scheme, host and port of its base URL): a redirect to any other origin loses it;

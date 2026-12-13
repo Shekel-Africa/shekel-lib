@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Log;
  * the configured digest) before handle() and resets in finally, failures included. A job without a
  * captured token runs with testing mode off, whatever an earlier job left behind.
  *
- * The state from before the job is put back afterwards: in a worker that is "off"; for a sync
- * dispatch inside a testing request it keeps the request testing.
+ * In a worker, TestingModeServiceProvider resets the mode at every async job boundary (JobProcessing,
+ * JobProcessed, JobFailed, JobExceptionOccurred), so the state here comes only from the job payload and
+ * "the state from before" is always off. Putting the previous state back only matters for nested or
+ * sync execution, e.g. a sync dispatch inside a testing request, which stays testing.
  */
 class RestoreTestingMode
 {

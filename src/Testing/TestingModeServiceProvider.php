@@ -4,6 +4,11 @@ namespace Shekel\ShekelLib\Testing;
 
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
@@ -40,11 +45,24 @@ class TestingModeServiceProvider extends ServiceProvider
         if ($this->app->bound(HttpKernel::class)) {
             $kernel = $this->app->make(HttpKernel::class);
             if (method_exists($kernel, 'hasMiddleware') && !$kernel->hasMiddleware(DetectTestingMode::class)) {
-                $kernel->pushMiddleware(DetectTestingMode::class);
+                // Outermost, so an earlier global middleware that short-circuits cannot see a stale state.
+                $kernel->prependMiddleware(DetectTestingMode::class);
             }
         }
 
         Event::listen(MessageSending::class, [AddTestingBcc::class, 'handle']);
+
+        // Top-level async job boundaries: every job in a worker starts and ends with the mode off;
+        // RestoreTestingMode then activates from the job's own payload. Sync jobs are skipped so a job
+        // dispatched synchronously inside a testing request keeps the request's state.
+        Event::listen(
+            [JobProcessing::class, JobProcessed::class, JobFailed::class, JobExceptionOccurred::class],
+            static function ($event) {
+                if (!$event->job instanceof SyncJob) {
+                    TestingMode::reset();
+                }
+            }
+        );
     }
 
     /**

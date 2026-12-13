@@ -13,7 +13,8 @@
   `RedactsAuthorization::sentryBeforeSend` as Sentry `before_send`). The header is only sent
   to the service's own origin, never across a redirect to another one. Tokens must be 32 to
   512 characters; the digest must be 64 lowercase hex characters (otherwise off, with a boot
-  warning). Token parameters are `#[\SensitiveParameter]`. See README.
+  warning). Token parameters are `#[\SensitiveParameter]`. Detection is the outermost global
+  middleware and resets in `finally`; async job boundaries reset the mode. See README.
 
 ## 1.97.11
 
