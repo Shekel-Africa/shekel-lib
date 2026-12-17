@@ -6,6 +6,10 @@
   a uuid, otherwise null (S20-5072). The header is request input and the column is a uuid, so
   a non-uuid id failed the insert with SQLSTATE 22P02 (seen on staging after 1.98.2). v1 never
   stored it: `client_id` is not fillable on the v1 model.
+* `ActivityLogMiddleware` (v1 and v3): a tenant client id that is not a uuid (it comes from the
+  raw `x-client-id` header) is left out of `client_id` for the activity log insert, instead of
+  failing it with 22P02. The session value is restored afterwards. `HasClient` is unchanged for
+  every other model.
 
 ## 1.98.2
 

@@ -3,6 +3,7 @@
 namespace Shekel\ShekelLib\Utils;
 
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use PDOException;
 use Throwable;
@@ -36,6 +37,28 @@ final class ActivityLogSafety
     public static function uuid(mixed $value): ?string
     {
         return is_string($value) && Str::isUuid($value) ? $value : null;
+    }
+
+    /**
+     * Run the activity log insert. HasClient copies the tenant client id from the session into
+     * client_id (a uuid column in the services), and that id can come straight from the
+     * x-client-id header. A non-uuid one is left out of the session for the insert, then put back.
+     */
+    public static function withValidTenant(callable $write): void
+    {
+        $tenant = TenantClient::getClientId();
+        if ($tenant === null || self::uuid($tenant) !== null) {
+            $write();
+
+            return;
+        }
+
+        Session::forget(TenantClient::clientKey);
+        try {
+            $write();
+        } finally {
+            TenantClient::setClientId($tenant);
+        }
     }
 
     /**

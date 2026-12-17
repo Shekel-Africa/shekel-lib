@@ -18,6 +18,7 @@ use Shekel\ShekelLib\Models\v3\ActivityLog as V3ActivityLog;
 use Shekel\ShekelLib\Tests\Support\TestKeys;
 use Shekel\ShekelLib\Tests\Support\Tokens;
 use Shekel\ShekelLib\Tests\TestCase;
+use Shekel\ShekelLib\Utils\TenantClient;
 
 /**
  * S20-5072: every request with a bearer token gets an activity_logs row, whatever the token is,
@@ -189,6 +190,24 @@ class ActivityLogMiddlewareTest extends TestCase
 
         $this->assertCount(1, $this->rows());
         $this->assertNull($this->rows()->first()->client_id);
+    }
+
+    /** @dataProvider middlewares */
+    public function test_a_tenant_client_id_is_recorded_only_when_it_is_a_uuid(string $middleware): void
+    {
+        Log::spy();
+        $tenant = '55555555-5555-4555-8555-555555555555';
+
+        TenantClient::setClientId($tenant);
+        $this->terminate($middleware, $this->userToken());
+        // CheckClientMiddleware stores the raw x-client-id header; a non-uuid one failed the uuid
+        // client_id column with SQLSTATE 22P02 on Postgres.
+        TenantClient::setClientId('s20-5072-not-a-uuid');
+        $this->terminate($middleware, $this->userToken());
+
+        $this->assertSame([$tenant, null], $this->rows()->pluck('client_id')->all());
+        $this->assertSame('s20-5072-not-a-uuid', TenantClient::getClientId(), 'tenant restored after the insert');
+        Log::shouldNotHaveReceived('error');
     }
 
     /** @dataProvider middlewares */

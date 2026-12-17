@@ -70,7 +70,7 @@ class ActivityLogMiddleware
 
         }
         try {
-            $this->activityLog->create($data);
+            ActivityLogSafety::withValidTenant(fn () => $this->activityLog->create($data));
         }catch (\Throwable $th) {
             // The exception message embeds the full insert (request body, IPs): log a fixed message
             // and safe context only. Keeps PII out of logs and groups in Sentry.
