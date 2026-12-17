@@ -206,6 +206,47 @@ class ActivityLogMiddlewareTest extends TestCase
         $this->assertStringNotContainsString(self::SECRET_BODY_VALUE, json_encode($context));
     }
 
+    /** @dataProvider middlewares */
+    public function test_column_text_inside_a_quoted_value_is_not_read_as_the_column(string $middleware, string $model): void
+    {
+        $message = 'SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type uuid: '
+            .'"null value in column "status""';
+
+        $context = $this->contextLoggedFor($middleware, $model, $message, '22P02');
+
+        $this->assertArrayNotHasKey('column', $context);
+    }
+
+    /** @dataProvider middlewares */
+    public function test_a_not_null_message_after_the_driver_text_is_not_read_as_the_column(string $middleware, string $model): void
+    {
+        // Same SQLSTATE, but the column phrase only appears inside a value, not in the diagnostic.
+        $message = 'SQLSTATE[23502]: Not null violation: 7 ERROR:  something else DETAIL: x null value in column "status"';
+
+        $context = $this->contextLoggedFor($middleware, $model, $message, '23502');
+
+        $this->assertArrayNotHasKey('column', $context);
+    }
+
+    /** @dataProvider middlewares */
+    public function test_a_non_database_exception_logs_no_column(string $middleware, string $model): void
+    {
+        $failing = \Mockery::mock($model);
+        $failing->shouldReceive('create')->andThrow(new \RuntimeException('null value in column "status"'));
+        $logged = null;
+        Log::shouldReceive('error')->once()->withArgs(function ($msg, $context) use (&$logged) {
+            $logged = $context;
+
+            return $msg === 'Activity log write failed';
+        });
+
+        $this->app->instance($model, $failing);
+        $this->terminate($middleware, $this->userToken());
+
+        $this->assertArrayNotHasKey('column', $logged);
+        $this->assertSame(\RuntimeException::class, $logged['exception']);
+    }
+
     private function contextLoggedFor(string $middleware, string $model, string $message, string $sqlState): array
     {
         // What PDO raises for Postgres: a string SQLSTATE as the code.

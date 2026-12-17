@@ -2,7 +2,9 @@
 
 namespace Shekel\ShekelLib\Utils;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
+use PDOException;
 use Throwable;
 
 /**
@@ -52,12 +54,21 @@ final class ActivityLogSafety
 
     private static function notNullColumn(Throwable $th): ?string
     {
-        $message = ($th->getPrevious() ?? $th)->getMessage();
+        $pdo = $th->getPrevious();
+        if (!$th instanceof QueryException || !$pdo instanceof PDOException) {
+            return null;
+        }
 
-        // Postgres: `null value in column "x" [of relation "y"] violates not-null constraint`.
-        // SQLite: `NOT NULL constraint failed: table.x`.
-        if (preg_match('/null value in column "([A-Za-z0-9_]{1,63})"/', $message, $m) !== 1
-            && preg_match('/NOT NULL constraint failed: [A-Za-z0-9_]{1,63}\.([A-Za-z0-9_]{1,63})/', $message, $m) !== 1) {
+        // Anchored to the start of the driver's own diagnostic, so text from a quoted value
+        // later in the message cannot be read as the column.
+        // Postgres: `SQLSTATE[23502]: Not null violation: 7 ERROR:  null value in column "x" ...`.
+        // SQLite:   `SQLSTATE[23000]: Integrity constraint violation: 19 NOT NULL constraint failed: t.x`.
+        $patterns = [
+            '23502' => '/^SQLSTATE\[23502\]: Not null violation: \d+ ERROR:\s+null value in column "([A-Za-z0-9_]{1,63})"/',
+            '23000' => '/^SQLSTATE\[23000\]: Integrity constraint violation: \d+ NOT NULL constraint failed: [A-Za-z0-9_]{1,63}\.([A-Za-z0-9_]{1,63})/',
+        ];
+        $pattern = $patterns[(string) $pdo->getCode()] ?? null;
+        if ($pattern === null || preg_match($pattern, $pdo->getMessage(), $m) !== 1) {
             return null;
         }
 
