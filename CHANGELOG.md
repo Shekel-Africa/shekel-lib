@@ -2,7 +2,7 @@
 
 ## 1.98.2
 
-* `SlackNotify::sendMessage` now posts only when `app.env` is `production`. Previously it skipped
+* `SlackNotify::sendMessage` now posts only when `app.env` is `prod` or `production`. Previously it skipped
   only `testing` and `local`, so `dev` (staging hosts) and `staging` posted to `#error-alerts`,
   including through `ShekelBaseService::handleRequest`. Non-production calls now return `null`.
 

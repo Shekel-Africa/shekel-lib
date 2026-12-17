@@ -18,9 +18,12 @@ class SlackNotifyTest extends TestCase
         Http::fake();
     }
 
-    public function test_it_posts_to_error_alerts_in_production(): void
+    /**
+     * @dataProvider productionEnvironments
+     */
+    public function test_it_posts_to_error_alerts_in_production(string $env): void
     {
-        config(['app.env' => 'production']);
+        config(['app.env' => $env]);
 
         SlackNotify::sendMessage(['service' => 'X', 'message' => 'boom']);
 
@@ -29,6 +32,14 @@ class SlackNotifyTest extends TestCase
                 && $request['channel'] === '#error-alerts';
         });
         Http::assertSentCount(1);
+    }
+
+    public static function productionEnvironments(): array
+    {
+        return [
+            'production' => ['production'],
+            'prod' => ['prod'],
+        ];
     }
 
     /**
@@ -53,6 +64,7 @@ class SlackNotifyTest extends TestCase
             'local' => ['local'],
             'unset' => [null],
             'unexpected value' => ['qa'],
+            'case mismatch' => ['Production'],
         ];
     }
 }
