@@ -65,12 +65,16 @@ class ActivityLogMiddleware
 
         try {
             $client = PassportToken::getClientDetailFromRequest($request);
-            $data['app_client_id'] = $client['client_id'];
+            // The x-auth client id is request input; the column is a uuid (S20-5072).
+            $clientId = ActivityLogSafety::uuid($client['client_id'] ?? null);
+            if ($clientId !== null) {
+                $data['app_client_id'] = $clientId;
+            }
         } catch (\Throwable $th) {
 
         }
         try {
-            $this->activityLog->create($data);
+            ActivityLogSafety::withValidTenant(fn () => $this->activityLog->create($data));
         }catch (\Throwable $th) {
             // The exception message embeds the full insert (request body, IPs): log a fixed message
             // and safe context only. Keeps PII out of logs and groups in Sentry.

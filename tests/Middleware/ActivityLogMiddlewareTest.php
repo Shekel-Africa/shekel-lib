@@ -18,6 +18,7 @@ use Shekel\ShekelLib\Models\v3\ActivityLog as V3ActivityLog;
 use Shekel\ShekelLib\Tests\Support\TestKeys;
 use Shekel\ShekelLib\Tests\Support\Tokens;
 use Shekel\ShekelLib\Tests\TestCase;
+use Shekel\ShekelLib\Utils\TenantClient;
 
 /**
  * S20-5072: every request with a bearer token gets an activity_logs row, whatever the token is,
@@ -57,6 +58,7 @@ class ActivityLogMiddlewareTest extends TestCase
             $table->string('client_id')->nullable();
             $table->json('device')->nullable();
             $table->json('ip_geo_location')->nullable();
+            $table->uuid('app_client_id')->nullable();
         });
     }
 
@@ -166,6 +168,46 @@ class ActivityLogMiddlewareTest extends TestCase
         $this->terminate($middleware, $this->userToken(), ['x-token' => $this->userToken(['sub' => 'service:loan-api'])]);
 
         $this->assertSame([self::ACTOR_ID, null], $this->rows()->pluck('actor_id')->all());
+    }
+
+    public function test_v3_records_the_x_auth_client_id_only_when_it_is_a_uuid(): void
+    {
+        Log::spy();
+        $clientId = '66666666-6666-4666-8666-666666666666';
+
+        $this->terminate(V3ActivityLogMiddleware::class, $this->userToken(), ['x-auth' => base64_encode($clientId.':synthetic-secret')]);
+        // A non-uuid client id failed the uuid app_client_id column with SQLSTATE 22P02 on Postgres.
+        $this->terminate(V3ActivityLogMiddleware::class, $this->userToken(), ['x-auth' => base64_encode('12:synthetic-secret')]);
+
+        $this->assertSame([$clientId, null], $this->rows()->pluck('app_client_id')->all());
+        Log::shouldNotHaveReceived('error');
+    }
+
+    public function test_v1_does_not_store_the_x_auth_client_id(): void
+    {
+        // client_id is not fillable on the v1 model; HasClient sets it from the tenant instead.
+        $this->terminate(ActivityLogMiddleware::class, $this->userToken(), ['x-auth' => base64_encode('12:synthetic-secret')]);
+
+        $this->assertCount(1, $this->rows());
+        $this->assertNull($this->rows()->first()->client_id);
+    }
+
+    /** @dataProvider middlewares */
+    public function test_a_tenant_client_id_is_recorded_only_when_it_is_a_uuid(string $middleware): void
+    {
+        Log::spy();
+        $tenant = '55555555-5555-4555-8555-555555555555';
+
+        TenantClient::setClientId($tenant);
+        $this->terminate($middleware, $this->userToken());
+        // CheckClientMiddleware stores the raw x-client-id header; a non-uuid one failed the uuid
+        // client_id column with SQLSTATE 22P02 on Postgres.
+        TenantClient::setClientId('s20-5072-not-a-uuid');
+        $this->terminate($middleware, $this->userToken());
+
+        $this->assertSame([$tenant, null], $this->rows()->pluck('client_id')->all());
+        $this->assertSame('s20-5072-not-a-uuid', TenantClient::getClientId(), 'tenant restored after the insert');
+        Log::shouldNotHaveReceived('error');
     }
 
     /** @dataProvider middlewares */
