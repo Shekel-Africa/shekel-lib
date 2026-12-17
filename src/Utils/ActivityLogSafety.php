@@ -26,9 +26,16 @@ final class ActivityLogSafety
      */
     public static function userId(?array $tokenUser): ?string
     {
-        $id = $tokenUser['user_id'] ?? null;
+        return self::uuid($tokenUser['user_id'] ?? null);
+    }
 
-        return is_string($id) && Str::isUuid($id) ? $id : null;
+    /**
+     * The value when it is a uuid string, otherwise null. For ids taken from request input, such
+     * as the client id in the x-auth header, which go into uuid columns.
+     */
+    public static function uuid(mixed $value): ?string
+    {
+        return is_string($value) && Str::isUuid($value) ? $value : null;
     }
 
     /**

@@ -65,7 +65,11 @@ class ActivityLogMiddleware
 
         try {
             $client = PassportToken::getClientDetailFromRequest($request);
-            $data['app_client_id'] = $client['client_id'];
+            // The x-auth client id is request input; the column is a uuid (S20-5072).
+            $clientId = ActivityLogSafety::uuid($client['client_id'] ?? null);
+            if ($clientId !== null) {
+                $data['app_client_id'] = $clientId;
+            }
         } catch (\Throwable $th) {
 
         }
