@@ -2,9 +2,13 @@
 
 ## 1.98.2
 
-* `SlackNotify::sendMessage` now posts only when `app.env` is `prod` or `production`. Previously it skipped
-  only `testing` and `local`, so `dev` (staging hosts) and `staging` posted to `#error-alerts`,
-  including through `ShekelBaseService::handleRequest`. Non-production calls now return `null`.
+* `SlackNotify::sendMessage` no longer posts non-production alerts to the real channel. Previously
+  it skipped only `testing` and `local`, so `dev` (staging hosts) and `staging` posted to
+  `#error-alerts`, including through `ShekelBaseService::handleRequest`. Now `prod` and
+  `production` post to the channel given (default `#error-alerts`); `testing` and `local` still
+  send nothing; every other `app.env` posts to the same channel with a `dev-` prefix
+  (`#dev-error-alerts`), unless it already carries it. The Slack webhook must be allowed to post
+  to the `dev-` channel (an app webhook bound to one channel ignores the override).
 
 ## 1.98.1
 

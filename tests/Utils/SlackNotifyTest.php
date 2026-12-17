@@ -21,17 +21,13 @@ class SlackNotifyTest extends TestCase
     /**
      * @dataProvider productionEnvironments
      */
-    public function test_it_posts_to_error_alerts_in_production(string $env): void
+    public function test_production_posts_to_the_real_channel(string $env): void
     {
         config(['app.env' => $env]);
 
         SlackNotify::sendMessage(['service' => 'X', 'message' => 'boom']);
 
-        Http::assertSent(function (Request $request) {
-            return $request->url() === self::HOOK
-                && $request['channel'] === '#error-alerts';
-        });
-        Http::assertSentCount(1);
+        $this->assertSentToChannel('#error-alerts');
     }
 
     public static function productionEnvironments(): array
@@ -45,7 +41,30 @@ class SlackNotifyTest extends TestCase
     /**
      * @dataProvider nonProductionEnvironments
      */
-    public function test_it_does_not_post_outside_production(?string $env): void
+    public function test_non_production_posts_to_the_dev_channel(?string $env): void
+    {
+        config(['app.env' => $env]);
+
+        SlackNotify::sendMessage(['service' => 'X', 'message' => 'boom']);
+
+        $this->assertSentToChannel('#dev-error-alerts');
+    }
+
+    public static function nonProductionEnvironments(): array
+    {
+        return [
+            'dev' => ['dev'],
+            'staging' => ['staging'],
+            'unset' => [null],
+            'unexpected value' => ['qa'],
+            'case mismatch' => ['Production'],
+        ];
+    }
+
+    /**
+     * @dataProvider silentEnvironments
+     */
+    public function test_testing_and_local_post_nothing(string $env): void
     {
         config(['app.env' => $env]);
 
@@ -55,16 +74,46 @@ class SlackNotifyTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public static function nonProductionEnvironments(): array
+    public static function silentEnvironments(): array
     {
         return [
-            'dev' => ['dev'],
-            'staging' => ['staging'],
             'testing' => ['testing'],
             'local' => ['local'],
-            'unset' => [null],
-            'unexpected value' => ['qa'],
-            'case mismatch' => ['Production'],
         ];
+    }
+
+    public function test_a_custom_channel_gets_the_dev_prefix_outside_production(): void
+    {
+        config(['app.env' => 'staging']);
+
+        SlackNotify::sendMessage(['a' => 'b'], 'success', '#shipping-payments');
+
+        $this->assertSentToChannel('#dev-shipping-payments');
+    }
+
+    public function test_a_channel_already_prefixed_is_not_prefixed_twice(): void
+    {
+        config(['app.env' => 'dev']);
+
+        SlackNotify::sendMessage(['a' => 'b'], 'success', '#dev-shipping-payments');
+
+        $this->assertSentToChannel('#dev-shipping-payments');
+    }
+
+    public function test_a_custom_channel_is_untouched_in_production(): void
+    {
+        config(['app.env' => 'production']);
+
+        SlackNotify::sendMessage(['a' => 'b'], 'success', '#shipping-payments');
+
+        $this->assertSentToChannel('#shipping-payments');
+    }
+
+    private function assertSentToChannel(string $channel): void
+    {
+        Http::assertSent(function (Request $request) use ($channel) {
+            return $request->url() === self::HOOK && $request['channel'] === $channel;
+        });
+        Http::assertSentCount(1);
     }
 }
