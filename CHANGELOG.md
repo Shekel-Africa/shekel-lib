@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.98.2
+
+* `ActivityLogMiddleware` (v1 and v3) writes an `activity_logs` row for every request with a
+  bearer token again (S20-5072). New migration makes `activity_logs.initiator_id` nullable:
+  requests whose token does not verify (expired or revoked sessions) or has no user subject
+  (client-credentials, service tokens) failed with SQLSTATE 23502 and lost their audit row.
+  `initiator_id` and `actor_id` are stored only when they are a user uuid, otherwise null
+  (fixes the SQLSTATE 22P02 tail). A failed insert now also logs the not-null column name,
+  checked against the known `activity_logs` columns; still never the SQL or bindings.
+  Services pick it up with `composer update shekel/shekel-lib` and `php artisan migrate`.
+
 ## 1.98.1
 
 * Honour staging testing mode when `app.env` is `dev`, the value used by staging hosts, or `staging` (S20-4677).
