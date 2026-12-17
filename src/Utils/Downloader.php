@@ -15,13 +15,26 @@ abstract class Downloader {
     abstract public function generateReport($title, $save=false);
 
     /**
-     * Column names, taken from the first row's keys. An empty collection has
-     * none (S20-5078): the export is then written without a header row
-     * instead of failing on a missing row 0.
+     * Whether there is any row to export. An empty collection has no row 0 to
+     * take column names from (S20-5078): the export is then written without a
+     * header row instead of failing with "Undefined array key 0".
+     */
+    protected function hasRows(): bool
+    {
+        return $this->collection !== [];
+    }
+
+    /**
+     * Column names, from row 0's keys as before, or from the first row when
+     * the collection is not keyed from 0. None for an empty collection.
      */
     protected function headings(): array
     {
-        $first = reset($this->collection);
+        if (! $this->hasRows()) {
+            return [];
+        }
+
+        $first = array_key_exists(0, $this->collection) ? $this->collection[0] : reset($this->collection);
 
         return is_array($first) ? array_keys($first) : [];
     }

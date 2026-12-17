@@ -4,6 +4,7 @@ namespace Shekel\ShekelLib\Tests\Utils;
 
 use Barryvdh\DomPDF\ServiceProvider as DomPdfServiceProvider;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\View;
 use Orchestra\Testbench\TestCase;
 use Shekel\ShekelLib\Utils\DownloadReport;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -54,13 +55,18 @@ class DownloadReportTest extends TestCase
     /** @dataProvider emptyCollections */
     public function test_an_empty_collection_downloads_instead_of_failing(string $type): void
     {
+        $before = date('d-m-Y');
         $response = DownloadReport::download([], 'cars', $type);
+        $after = date('d-m-Y');
 
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString(
-            'cars_'.date('d-m-Y').'.'.strtolower($type),
-            $response->headers->get('Content-Disposition')
+        $disposition = $response->headers->get('Content-Disposition');
+        $extension = strtolower($type);
+        $this->assertTrue(
+            str_contains($disposition, "cars_{$before}.{$extension}") || str_contains($disposition, "cars_{$after}.{$extension}"),
+            $disposition
         );
+        $this->body($response);
     }
 
     public function test_an_empty_csv_is_an_empty_file(): void
@@ -86,6 +92,37 @@ class DownloadReportTest extends TestCase
         $this->assertSame("make,model\nToyota\tCorolla\nHonda\tCivic\n", $this->body(DownloadReport::download($rows, 'cars', 'xls')));
     }
 
+    public function test_rows_with_no_columns_still_write_the_empty_header_line(): void
+    {
+        // Unchanged from before S20-5078: one empty header line, one per row.
+        $this->assertSame("\n\n", $this->body(DownloadReport::download([[]], 'cars', 'csv')));
+        $this->assertSame("\n\n", $this->body(DownloadReport::download([[]], 'cars', 'xls')));
+    }
+
+    public function test_row_zero_still_supplies_the_header_when_it_is_not_first(): void
+    {
+        $rows = [1 => ['b' => 'second'], 0 => ['a' => 'first']];
+
+        $this->assertSame("a\nsecond\nfirst\n", $this->body(DownloadReport::download($rows, 'cars', 'csv')));
+    }
+
+    public function test_the_pdf_view_gets_the_same_heading_and_body(): void
+    {
+        $seen = [];
+        View::composer('vendor.shekel-lib.pdf_view', function ($view) use (&$seen) {
+            $seen[] = [$view->getData()['heading'], $view->getData()['body']];
+        });
+        $rows = [
+            ['make' => 'Toyota', 'model' => 'Corolla'],
+            ['make' => 'Honda', 'model' => 'Civic'],
+        ];
+
+        $this->assertStringStartsWith('%PDF', $this->body(DownloadReport::download($rows, 'cars', 'pdf')));
+        $this->assertStringStartsWith('%PDF', $this->body(DownloadReport::download([], 'cars', 'pdf')));
+
+        $this->assertSame([[['make', 'model'], $rows], [[], []]], $seen);
+    }
+
     public function test_a_collection_not_keyed_from_zero_still_has_a_header(): void
     {
         // e.g. the result of array_filter() on a list of rows.
@@ -97,7 +134,12 @@ class DownloadReportTest extends TestCase
     private function body(Response $response): string
     {
         if ($response instanceof BinaryFileResponse) {
-            return file_get_contents($response->getFile()->getPathname());
+            // Not sent, so deleteFileAfterSend() never runs: remove it here.
+            $path = $response->getFile()->getPathname();
+            $body = file_get_contents($path);
+            @unlink($path);
+
+            return $body;
         }
 
         return (string) $response->getContent();
