@@ -12,7 +12,9 @@ class SlackNotify
     const TYPE = ['success' => "#4BB543", 'error' => "#D00000"];
     public static function sendMessage(array $message, $type="error", $channel='#error-alerts')
     {
-        if (in_array(Config::get("app.env"), ['testing', 'local'])) {
+        // Alerts go to the real channel from production only. dev, staging, testing and
+        // local (and any other value) are skipped so they never reach #error-alerts.
+        if (Config::get("app.env") !== 'production') {
             return null;
         }
         $message = Arr::dot($message);
