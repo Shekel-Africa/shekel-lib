@@ -14,6 +14,18 @@ abstract class Downloader {
 
     abstract public function generateReport($title, $save=false);
 
+    /**
+     * Column names, taken from the first row's keys. An empty collection has
+     * none (S20-5078): the export is then written without a header row
+     * instead of failing on a missing row 0.
+     */
+    protected function headings(): array
+    {
+        $first = reset($this->collection);
+
+        return is_array($first) ? array_keys($first) : [];
+    }
+
     public function generateFileName($title) {
         return $title."_".date('d-m-Y').'.'.$this->extension;
     }

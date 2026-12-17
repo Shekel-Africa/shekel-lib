@@ -7,7 +7,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 class PdfDownloader extends Downloader {
     public function generateReport($title, $save=false)
     {
-        $heading = array_keys($this->collection[0]);
+        $heading = $this->headings();
         $data = [
             'heading' => $heading,
             'body' => $this->collection

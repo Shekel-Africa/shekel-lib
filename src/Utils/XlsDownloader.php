@@ -8,7 +8,10 @@ class XlsDownloader extends Downloader {
     {
         $filename = $this->createTempFile();
         $out = fopen($filename, 'w');
-        fputcsv($out, array_keys($this->collection[0]));
+        $headings = $this->headings();
+        if ($headings !== []) {
+            fputcsv($out, $headings);
+        }
         foreach($this->collection as $line)
         {
             fputcsv($out, $line, "\t");
