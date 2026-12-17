@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.98.4
+
+* `DownloadReport::download` (CSV, XLS and PDF) no longer fails with `Undefined array key 0`
+  when the collection is empty (S20-5078). An empty export is now an empty CSV/XLS file (no
+  header row), or a PDF with an empty table, instead of a 500. Any non-empty collection is
+  exported exactly as before: the header still comes from row 0's keys, and a collection with
+  no row 0 now takes it from its first row instead of failing.
+
 ## 1.98.3
 
 * v3 `ActivityLogMiddleware` stores the `x-auth` client id in `app_client_id` only when it is
