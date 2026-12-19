@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.98.5
+
+* sAuth (`ShekelAuthMiddleware`, v1 and v3) no longer posts a Slack alert for authentication-api's
+  403 `email_unverified` refusal (S20-5050). It is an expected answer once the email-verification
+  gate is on, not a fault. It is matched by body `code` (the message is the fallback) and logged at
+  info level with the service name only. The refusal keeps its status, `code` and `message` in the
+  JSON response; `ShekelInvalidArgumentException` gains an optional `errorCode` (and
+  `getErrorCode()`), v1 throws the new `ShekelHttpException` with it, and `NotFoundHandler`
+  includes `code` when it is set. Every other non-2xx answer (and 401s) behaves exactly as before.
+
 ## 1.98.4
 
 * `DownloadReport::download` (CSV, XLS and PDF) no longer fails with `Undefined array key 0`

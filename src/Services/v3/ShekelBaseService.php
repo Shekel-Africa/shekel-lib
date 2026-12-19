@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Config;
 use Psr\Http\Message\RequestInterface;
 use Shekel\ShekelLib\Exceptions\ShekelInvalidArgumentException;
 use Shekel\ShekelLib\Testing\TestingMode;
+use Shekel\ShekelLib\Utils\EmailUnverifiedRefusal;
 use Shekel\ShekelLib\Utils\ShekelAuth;
 use Shekel\ShekelLib\Utils\SlackNotify;
 use Shekel\ShekelLib\Utils\TenantClient;
@@ -105,6 +106,10 @@ class ShekelBaseService {
 
     protected function handleRequest(?Response $request) {
         if (!$request->successful() && !$request->unauthorized()) {
+            if (EmailUnverifiedRefusal::matches($request)) {
+                EmailUnverifiedRefusal::log(get_class($this));
+                throw new ShekelInvalidArgumentException((string) $request->json('message'), 403, null, EmailUnverifiedRefusal::codeOf($request));
+            }
             $message = [
                 'environment' => getenv('APP_ENV'),
                 'service' => get_class($this),

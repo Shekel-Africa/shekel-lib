@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Http\Response;
+use Shekel\ShekelLib\Exceptions\ShekelHttpException;
 use Shekel\ShekelLib\Services\AuthService;
 use Illuminate\Support\Facades\Auth;
 use Shekel\ShekelLib\Utils\RestrictedClientGuard;
@@ -45,7 +46,11 @@ class ShekelAuthMiddleware
             return RestrictedClientGuard::check($request) ?? $next($request);
         } catch(\Throwable $th) {
             if ($th instanceof  \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
-                return response()->json(['message' => $th->getMessage()], $th->getStatusCode());
+                $body = ['message' => $th->getMessage()];
+                if ($th instanceof ShekelHttpException && $th->getErrorCode() !== null) {
+                    $body = ['code' => $th->getErrorCode()] + $body;
+                }
+                return response()->json($body, $th->getStatusCode());
             }
             return response()->json(['message' => $th->getMessage()], 400);
 
