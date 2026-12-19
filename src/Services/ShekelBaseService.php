@@ -4,6 +4,8 @@ namespace Shekel\ShekelLib\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Config;
+use Shekel\ShekelLib\Exceptions\ShekelHttpException;
+use Shekel\ShekelLib\Utils\EmailUnverifiedRefusal;
 use Shekel\ShekelLib\Utils\SlackNotify;
 
 class ShekelBaseService {
@@ -53,6 +55,10 @@ class ShekelBaseService {
 
     protected function handleRequest($request) {
         if (!$request->successful() && !$request->unauthorized()) {
+            if (EmailUnverifiedRefusal::matches($request)) {
+                EmailUnverifiedRefusal::log(get_class($this));
+                throw new ShekelHttpException(403, (string) $request->json('message'), EmailUnverifiedRefusal::codeOf($request));
+            }
             $message = [
                 'environment' => getenv('APP_ENV'),
                 'service' => get_class($this),
