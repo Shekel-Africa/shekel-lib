@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.98.5
+## 1.98.6
 
 * sAuth (`ShekelAuthMiddleware`, v1 and v3) no longer posts a Slack alert for authentication-api's
   403 `email_unverified` refusal (S20-5050). It is an expected answer once the email-verification
