@@ -63,7 +63,11 @@ class ShekelAuthMiddleware
             return response()->json($userCheck->json(), $userCheck->status());
         } catch(\Throwable $th) {
             if ($th instanceof ShekelInvalidArgumentException) {
-                return response()->json(['message' => $th->getMessage()], $th->getCode());
+                $body = ['message' => $th->getMessage()];
+                if ($th->getErrorCode() !== null) {
+                    $body = ['code' => $th->getErrorCode()] + $body;
+                }
+                return response()->json($body, $th->getCode());
             }
             if ($th instanceof  \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
                 return response()->json(['message' => $th->getMessage()], $th->getCode() ?? $th->getStatusCode());
