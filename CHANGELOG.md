@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.98.2
+## 1.98.5
 
 * `SlackNotify::sendMessage` no longer posts non-production alerts to the real channel. Previously
   it skipped only `testing` and `local`, so `dev` (staging hosts) and `staging` posted to
@@ -9,6 +9,38 @@
   send nothing; every other `app.env` posts to the same channel with a `dev-` prefix
   (`#dev-error-alerts`), unless it already carries it. The Slack webhook must be allowed to post
   to the `dev-` channel (an app webhook bound to one channel ignores the override).
+
+## 1.98.4
+
+* `DownloadReport::download` (CSV, XLS and PDF) no longer fails with `Undefined array key 0`
+  when the collection is empty (S20-5078). An empty export is now an empty CSV/XLS file (no
+  header row), or a PDF with an empty table, instead of a 500. Any non-empty collection is
+  exported exactly as before: the header still comes from row 0's keys, and a collection with
+  no row 0 now takes it from its first row instead of failing.
+
+## 1.98.3
+
+* v3 `ActivityLogMiddleware` stores the `x-auth` client id in `app_client_id` only when it is
+  a uuid, otherwise null (S20-5072). The header is request input and the column is a uuid, so
+  a non-uuid id failed the insert with SQLSTATE 22P02 (seen on staging after 1.98.2). v1 never
+  stored it: `client_id` is not fillable on the v1 model.
+* `ActivityLogMiddleware` (v1 and v3): a tenant client id that is not a uuid (it comes from the
+  raw `x-client-id` header) is left out of `client_id` for the activity log insert, instead of
+  failing it with 22P02. The session value is restored afterwards. `HasClient` is unchanged for
+  every other model.
+
+## 1.98.2
+
+* `ActivityLogMiddleware` (v1 and v3) no longer loses the `activity_logs` row when the bearer
+  token has no usable user (S20-5072). New migration makes `activity_logs.initiator_id`
+  nullable: when the token does not verify (e.g. expired) or has no string subject,
+  `findUserFromToken` returns null and the insert failed with SQLSTATE 23502. `initiator_id`
+  and `actor_id` are now stored only when they are a uuid, otherwise null: empty or non-uuid
+  subjects (client-credentials, service tokens) failed with 22P02. A failed insert now also
+  logs the not-null column, read only from the driver's own diagnostic and limited to known
+  `activity_logs` columns; still never the SQL or bindings. The pgsql migration sets a 10s
+  `lock_timeout`. Services pick it up with `composer update shekel/shekel-lib`; deploys run
+  `php artisan migrate`.
 
 ## 1.98.1
 

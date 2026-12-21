@@ -9,7 +9,9 @@ class CsvDownloader extends Downloader {
     public function generateReport($title, $save = false) {
         $filename = $this->createTempFile();
         $out = fopen($filename, 'w');
-        fputcsv($out, array_keys($this->collection[0]));
+        if ($this->hasRows()) {
+            fputcsv($out, $this->headings());
+        }
         foreach($this->collection as $line)
         {
             fputcsv($out, $line);

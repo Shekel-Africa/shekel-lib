@@ -9,6 +9,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Jenssegers\Agent\Agent;
 use Shekel\ShekelLib\Models\v3\ActivityLog;
+use Shekel\ShekelLib\Utils\ActivityLogSafety;
 use Shekel\ShekelLib\Utils\PassportToken;
 
 class ActivityLogMiddleware
@@ -49,7 +50,7 @@ class ActivityLogMiddleware
             'properties' => json_encode($request->all()),
             'response_data' => json_encode($response),
             'status' => $respStatus,
-            'initiator_id' => PassportToken::findUserFromToken($request->bearerToken())['user_id'] ?? null,
+            'initiator_id' => ActivityLogSafety::userId(PassportToken::findUserFromToken($request->bearerToken())),
             'user_agent' => $user_agent,
             'device' => json_encode([
                 'browser' => $this->agent->browser($user_agent),
@@ -59,25 +60,25 @@ class ActivityLogMiddleware
         ];
 
         if ($request->hasHeader('x-token')) {
-            $data['actor_id'] = PassportToken::findUserFromToken($request->header('x-token'))['user_id'] ?? null;
+            $data['actor_id'] = ActivityLogSafety::userId(PassportToken::findUserFromToken($request->header('x-token')));
         }
 
         try {
             $client = PassportToken::getClientDetailFromRequest($request);
-            $data['app_client_id'] = $client['client_id'];
+            // The x-auth client id is request input; the column is a uuid (S20-5072).
+            $clientId = ActivityLogSafety::uuid($client['client_id'] ?? null);
+            if ($clientId !== null) {
+                $data['app_client_id'] = $clientId;
+            }
         } catch (\Throwable $th) {
 
         }
         try {
-            $this->activityLog->create($data);
+            ActivityLogSafety::withValidTenant(fn () => $this->activityLog->create($data));
         }catch (\Throwable $th) {
-            // The exception message embeds the full insert (request body, IPs),
-            // so log a fixed message: keeps PII out of logs and groups in Sentry.
-            Log::error('Activity log write failed', [
-                'exception' => get_class($th),
-                'code' => $th->getCode(),
-                'path' => $request->path(),
-            ]);
+            // The exception message embeds the full insert (request body, IPs): log a fixed message
+            // and safe context only. Keeps PII out of logs and groups in Sentry.
+            Log::error('Activity log write failed', ActivityLogSafety::failureContext($th, $request->path()));
         }
     }
 }
