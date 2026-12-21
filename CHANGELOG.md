@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.98.5
+
+* `SlackNotify::sendMessage` no longer posts non-production alerts to the real channel. Previously
+  it skipped only `testing` and `local`, so `dev` (staging hosts) and `staging` posted to
+  `#error-alerts`, including through `ShekelBaseService::handleRequest`. Now `prod` and
+  `production` post to the channel given (default `#error-alerts`); `testing` and `local` still
+  send nothing; every other `app.env` posts to the same channel with a `dev-` prefix
+  (`#dev-error-alerts`), unless it already carries it. The Slack webhook must be allowed to post
+  to the `dev-` channel (an app webhook bound to one channel ignores the override).
+
 ## 1.98.4
 
 * `DownloadReport::download` (CSV, XLS and PDF) no longer fails with `Undefined array key 0`
