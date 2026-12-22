@@ -12,6 +12,7 @@ use Shekel\ShekelLib\Testing\TestingMode;
 use Shekel\ShekelLib\Utils\EmailUnverifiedRefusal;
 use Shekel\ShekelLib\Utils\ShekelAuth;
 use Shekel\ShekelLib\Utils\SlackNotify;
+use Shekel\ShekelLib\Utils\UpstreamThrottle;
 use Shekel\ShekelLib\Utils\TenantClient;
 
 class ShekelBaseService {
@@ -59,9 +60,9 @@ class ShekelBaseService {
         if (ShekelAuth::getAuthXToken() !== null) {
             $headers['x-token'] = ShekelAuth::getAuthXToken();
         }
-        $this->client = Http::WithToken($this->token)->withHeaders($headers)->withOptions([
+        $this->client = UpstreamThrottle::retrying(Http::WithToken($this->token)->withHeaders($headers)->withOptions([
             'allow_redirects' => ['strict' => true],
-        ])->baseUrl($this->baseUrl)->withMiddleware(self::testingModeHeader((string) $this->baseUrl));
+        ]))->baseUrl($this->baseUrl)->withMiddleware(self::testingModeHeader((string) $this->baseUrl));
     }
 
     /**
@@ -109,6 +110,10 @@ class ShekelBaseService {
             if (EmailUnverifiedRefusal::matches($request)) {
                 EmailUnverifiedRefusal::log(get_class($this));
                 throw new ShekelInvalidArgumentException((string) $request->json('message'), 403, null, EmailUnverifiedRefusal::codeOf($request));
+            }
+            if (UpstreamThrottle::matches($request)) {
+                UpstreamThrottle::log(get_class($this), $request);
+                throw new ShekelInvalidArgumentException($request->json('message'), $request->status());
             }
             $message = [
                 'environment' => getenv('APP_ENV'),

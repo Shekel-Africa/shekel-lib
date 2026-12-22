@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Config;
 use Shekel\ShekelLib\Exceptions\ShekelHttpException;
 use Shekel\ShekelLib\Utils\EmailUnverifiedRefusal;
 use Shekel\ShekelLib\Utils\SlackNotify;
+use Shekel\ShekelLib\Utils\UpstreamThrottle;
 
 class ShekelBaseService {
     /**
@@ -43,14 +44,14 @@ class ShekelBaseService {
     }
 
     public function setRequestOption() {
-        $this->client = Http::WithToken($this->token)->withHeaders([
+        $this->client = UpstreamThrottle::retrying(Http::WithToken($this->token)->withHeaders([
             'Accept' => 'application/json',
             'Content-Type' => 'application/json',
             's2s' => $this->clientSecret,
             's2sName' => $this->serviceName
         ])->withOptions([
             'allow_redirects' => ['strict' => true],
-        ])->baseUrl($this->baseUrl);
+        ])->baseUrl($this->baseUrl));
     }
 
     protected function handleRequest($request) {
@@ -58,6 +59,10 @@ class ShekelBaseService {
             if (EmailUnverifiedRefusal::matches($request)) {
                 EmailUnverifiedRefusal::log(get_class($this));
                 throw new ShekelHttpException(403, (string) $request->json('message'), EmailUnverifiedRefusal::codeOf($request));
+            }
+            if (UpstreamThrottle::matches($request)) {
+                UpstreamThrottle::log(get_class($this), $request);
+                abort($request->status(), $request->json('message'));
             }
             $message = [
                 'environment' => getenv('APP_ENV'),
