@@ -17,8 +17,9 @@ class InternationalLoanEnum
         ];
     }
 
+
     public static function isInternationalLoan(?string $loanType = null): bool
     {
-        return in_array($loanType, self::getValues());
+        return in_array(strtolower($loanType), self::getValues());
     }
 }

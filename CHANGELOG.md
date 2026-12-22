@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.98.8
+
+* `InternationalLoanEnum::isInternationalLoan` now lowercases the given loan type before matching,
+  so values like `Import`, `IMPORT` or `Shipping` are recognised as international loans. The enum
+  values are still the canonical lowercase strings; only the comparison is case-insensitive.
+
 ## 1.98.7
 
 * A rate-limited call (429 "Too Many Attempts.") from an upstream service no longer posts a Slack
