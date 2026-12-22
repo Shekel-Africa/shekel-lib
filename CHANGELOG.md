@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.98.7
+
+* A rate-limited call (429 "Too Many Attempts.") from an upstream service no longer posts a Slack
+  alert, in both `ShekelBaseService` (v1) and `v3\ShekelBaseService`. The call is retried up to
+  3 attempts in total, 0.5s apart (a 429 is refused before the receiver runs it, so this is safe
+  for any method); if it is still refused the service answers 429 as before and logs a
+  `Upstream rate limit hit` warning instead of alerting. Every other failure is not retried and
+  still alerts. Previously one hot caller posted one alert per rejected request (seen on
+  `car-service /api/v3/cars/{id}`, which car-api limits to 160/min per caller IP). This hides the
+  noise, not the cause: find the caller and batch or cache its car lookups.
+
 ## 1.98.6
 
 * sAuth (`ShekelAuthMiddleware`, v1 and v3) no longer posts a Slack alert for authentication-api's
