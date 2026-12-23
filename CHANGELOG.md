@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.98.9
+
+* `Utils\VehicleBrand::canonical()` returns the approved spelling of a vehicle brand for a known
+  spelling or alias (`MERCEDES BENZ`, `Benz` → `Mercedes-Benz`), ignoring capitals, spaces and
+  hyphens. Unknown brands come back as given. Nothing in the library calls it.
+
 ## 1.98.8
 
 * `InternationalLoanEnum::isInternationalLoan` now lowercases the given loan type before matching,
