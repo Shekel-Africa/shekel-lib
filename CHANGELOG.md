@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.98.10
+
+* `composer update` no longer overwrites a service's `config/shekel.php`, `tenant.php`, `amplitude.php` or
+  `n8nworkflow.php`: they moved from the `laravel-assets` publish tag, which services force-publish, to
+  `shekel-config`. The library merges its defaults under each service's own keys, so a new library key needs
+  no publish.
+* The `store-secret` default reads `STORE_SERVICE_SECRET`, not `LOAN_SERVICE_SECRET` (S20-4065).
+
 ## 1.98.9
 
 * `Utils\VehicleBrand::canonical()` returns the approved spelling of a vehicle brand for a known

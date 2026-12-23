@@ -25,7 +25,7 @@ class ShekelServiceProvider extends ServiceProvider {
             $config2 => config_path('tenant.php'),
             $config3 => config_path('amplitude.php'),
             $config4 => config_path('n8nworkflow.php'),
-        ], 'laravel-assets');
+        ], 'shekel-config');
         $this->publishes(self::pathsToPublish(LogViewerServiceProvider::class), 'shekel-deps');
         $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
 
@@ -99,6 +99,11 @@ class ShekelServiceProvider extends ServiceProvider {
             \Shekel\ShekelLib\Commands\Tenant\Passport\PassportClientTenantCommand::class,
             \Shekel\ShekelLib\Commands\Tenant\Passport\PassportInstallTenantCommand::class,
         ]);
+
+        // Defaults for services without a published copy. A service's own keys replace these.
+        foreach (['shekel', 'tenant', 'amplitude', 'n8nworkflow'] as $name) {
+            $this->mergeConfigFrom(__DIR__."/../resources/config/{$name}.php", $name);
+        }
 
         (new \PragmaRX\Yaml\Package\Yaml)->loadToConfig(base_path('connection.yml'), 'database.connections');
         $this->mergeConfigFrom(
