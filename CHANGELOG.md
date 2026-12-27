@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.98.11
+
+* `Utils\VehicleBodyType::shippingClass()` returns the class a stored body type is shipped as (`sedan`,
+  `suv` or `other`), so car-api and storefront-api price a vehicle the same way. Crossovers and CUVs
+  are SUVs. `variations()` is unchanged.
+
 ## 1.98.10
 
 * `composer update` no longer overwrites a service's `config/shekel.php`, `tenant.php`, `amplitude.php` or
