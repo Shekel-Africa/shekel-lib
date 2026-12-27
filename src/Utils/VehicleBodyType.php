@@ -3,10 +3,20 @@
 namespace Shekel\ShekelLib\Utils;
 
 /**
- * The names one vehicle body type goes by, for searching stored values.
+ * The names one vehicle body type goes by, and the class it is shipped as.
  */
 class VehicleBodyType
 {
+    public const SHIPPING_SEDAN = 'sedan';
+    public const SHIPPING_SUV = 'suv';
+    public const SHIPPING_OTHER = 'other';
+
+    /** Whole stored values that mean a sedan. Matched exactly, so "Saloon Van" is not one. */
+    private const SEDAN_VALUES = ['sedan', 'saloon', 'saloon car', 'sedan/saloon', '4-door sedan'];
+
+    /** SUVs and crossovers, including the long decoder names such as "Crossover Utility Vehicle (CUV)". */
+    private const SUV_PATTERN = '/\bsuv\b|\bcuv\b|crossover|sport utility|^jeep$|^4x4$/';
+
     private const ALIASES = [
         'suv' => [
             'SUV',
@@ -202,5 +212,20 @@ class VehicleBodyType
         }
 
         return [$type];
+    }
+
+    /**
+     * The class a stored body type is shipped as: one of the SHIPPING_* values. Capitals and
+     * surrounding spaces are ignored. A blank or unrecognised type is SHIPPING_OTHER.
+     */
+    public static function shippingClass(?string $type): string
+    {
+        $type = strtolower(trim((string) $type));
+
+        if (in_array($type, self::SEDAN_VALUES, true)) {
+            return self::SHIPPING_SEDAN;
+        }
+
+        return preg_match(self::SUV_PATTERN, $type) === 1 ? self::SHIPPING_SUV : self::SHIPPING_OTHER;
     }
 }
