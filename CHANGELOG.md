@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.98.12
+
+* Outside production, testing and local, every record a service logs at `error` or above, including the
+  exceptions Laravel reports, is posted to `#dev-error-alerts` with a short masked text (S20-5275). The same
+  error is posted at most once an hour, and a service posts at most 10 a minute. On by default; set
+  `SLACK_ERROR_ALERTS_ENABLED=false` to switch it off. It needs `SLACK_WEBHOOK`. Production is unchanged.
+* A failed upstream call that `ShekelBaseService` already posted is not posted again when its exception is
+  logged or reported.
+* `SlackNotify::sendMessage` takes an optional `$timeout` in seconds.
+
 ## 1.98.11
 
 * `Utils\VehicleBodyType::shippingClass()` returns the class a stored body type is shipped as (`sedan`,

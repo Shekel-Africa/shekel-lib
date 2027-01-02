@@ -13,7 +13,10 @@ class SlackNotify
     const PRODUCTION_ENVIRONMENTS = ['prod', 'production'];
     const SILENT_ENVIRONMENTS = ['testing', 'local'];
     const NON_PRODUCTION_PREFIX = 'dev-';
-    public static function sendMessage(array $message, $type="error", $channel='#error-alerts')
+    /**
+     * @param int|null $timeout seconds to wait for Slack; null keeps the HTTP client's default.
+     */
+    public static function sendMessage(array $message, $type="error", $channel='#error-alerts', ?int $timeout=null)
     {
         $env = Config::get("app.env");
         if (in_array($env, self::SILENT_ENVIRONMENTS, true)) {
@@ -45,6 +48,10 @@ class SlackNotify
             ]
         ];
         try {
+            if ($timeout !== null) {
+                return Http::timeout($timeout)->withOptions(['connect_timeout' => min($timeout, 1)])
+                    ->post($hookUrl, $payload);
+            }
             return Http::post($hookUrl, $payload);
         } catch(\Throwable $th) {
             logger("Slack Notify Error", $payload);
