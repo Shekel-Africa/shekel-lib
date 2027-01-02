@@ -68,31 +68,22 @@ class ErrorTextMask
     private static function namedValues(string $text): string
     {
         // Ends the field name: an optional quote, then "=", "=>" or ":" (not "::").
-        $is = '["\']?\s*(?:=>|=|:(?!:))\s*)';
-        $quoted = '"[^"]*"|\'[^\']*\'';
-
-        // Credentials: everything up to the next space, whatever delimiters it holds.
-        $text = self::replace(
-            '/(?<![A-Za-z0-9_\-])([A-Za-z0-9_\-]*(?:api[_\-]?key|secret|passw(?:or)?d|pwd|token|signature|cookie)(?:[_\-]\w+|Key|Value)?'
-                .$is.'(?:'.$quoted.'|\S+)/i',
-            '$1[redacted]',
-            $text
-        );
+        $is = '["\']?\s*(?:=>|=|:(?!:))\s*';
+        $secret = '(?<![A-Za-z0-9_\-])[A-Za-z0-9_\-]*(?:api[_\-]?key|secret|passw(?:or)?d|pwd|token|signature)(?:[_\-]\w+|Key|Value)?';
         // Short codes, only as a word of their own or a camelCase part (userPin, not shipping).
-        $text = self::replace(
-            '/((?:(?<![A-Za-z])(?:otp|pin|bvn|nin|dob)|(?-i:(?<=[a-z])(?:Otp|OTP|Pin|PIN|Bvn|BVN|Nin|NIN|Dob|DOB)))(?:[_\-]\w+|Code|Number)?'
-                .$is.'(?:'.$quoted.'|\S+)/i',
-            '$1[redacted]',
-            $text
-        );
+        $code = '(?:(?<![A-Za-z])(?:otp|pin|bvn|nin|dob)|(?-i:(?<=[a-z])(?:Otp|OTP|Pin|PIN|Bvn|BVN|Nin|NIN|Dob|DOB)))(?:[_\-]\w+|Code|Number)?';
+        $name = '(?<![A-Za-z0-9_\-])[A-Za-z0-9_\-]*(?:(?:first|last|middle|full|account|customer|user|owner|beneficiary|sender|recipient|dealer|business)[_ \-]?name|surname|address)(?:[_\-]\w+)?';
 
-        // Names and addresses hold spaces and commas: up to the next "field=" or the end of the line.
-        return self::replace(
-            '/(?<![A-Za-z0-9_\-])([A-Za-z0-9_\-]*(?:(?:first|last|middle|full|account|customer|user|owner|beneficiary|sender|recipient|dealer|business)[_ \-]?name|surname|address)(?:[_\-]\w+)?'
-                .$is.'(?:'.$quoted.'|(?:(?![,;\s]*\b[A-Za-z_][\w\-]*["\']?\s*[:=])[^\n|])++)/i',
-            '$1[redacted]',
-            $text
-        );
+        // A cookie header holds several pairs: the rest of the line.
+        $text = self::replace('/(cookies?'.$is.')[^\n]+/i', '$1[redacted]', $text);
+        // Quoted values first, so that an unquoted value beside one cannot swallow half of it.
+        $text = self::replace('/((?:'.$secret.'|'.$code.'|'.$name.')'.$is.')(?:"[^"]*"|\'[^\']*\')/i', '$1[redacted]', $text);
+        // Names and addresses next, as they hold spaces, commas and colons: up to the next "field=",
+        // else the end of the line.
+        $text = self::replace('/('.$name.$is.')\S+(?:(?![,;&\s]+[A-Za-z_][\w\-]*=)[^\n|])*+/i', '$1[redacted]', $text);
+
+        // Credentials and codes: up to the next space, whatever delimiters they hold.
+        return self::replace('/((?:'.$secret.'|'.$code.')'.$is.')\S+/i', '$1[redacted]', $text);
     }
 
     /**
