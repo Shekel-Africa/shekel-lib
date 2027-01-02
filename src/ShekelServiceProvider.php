@@ -85,6 +85,8 @@ class ShekelServiceProvider extends ServiceProvider {
         $this->app->register(\Shekel\ShekelLib\ServiceAuth\ServiceAuthServiceProvider::class);
         // Staging testing mode (S20-4677), gated by TestingMode::ENVIRONMENTS.
         $this->app->register(\Shekel\ShekelLib\Testing\TestingModeServiceProvider::class);
+        // Errors to Slack outside production (S20-5275).
+        $this->app->register(\Shekel\ShekelLib\ErrorAlerts\ErrorAlertsServiceProvider::class);
 
         $this->commands([
             \Shekel\ShekelLib\Commands\LogsPrune::class,

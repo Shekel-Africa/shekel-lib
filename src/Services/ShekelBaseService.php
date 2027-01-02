@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Config;
 use Shekel\ShekelLib\Exceptions\ShekelHttpException;
 use Shekel\ShekelLib\Utils\EmailUnverifiedRefusal;
+use Shekel\ShekelLib\ErrorAlerts\SlackErrorAlerts;
 use Shekel\ShekelLib\Utils\SlackNotify;
 use Shekel\ShekelLib\Utils\UpstreamThrottle;
 
@@ -74,7 +75,11 @@ class ShekelBaseService {
                 SlackNotify::sendMessage($message);
             } catch (\Throwable $th) {
             }
-            abort($request->status(), $request->json('message'));
+            try {
+                abort($request->status(), $request->json('message'));
+            } catch (\Throwable $e) {
+                throw SlackErrorAlerts::alreadyPosted($e);
+            }
         }
         return $request;
     }

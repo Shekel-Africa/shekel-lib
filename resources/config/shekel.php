@@ -20,5 +20,11 @@ return [
     'vendor-secret' => getenv('VENDOR_SERVICE_SECRET'),
     'service_name' => getenv('SERVICE_NAME'),
     'slack_webhook' => getenv('SLACK_WEBHOOK'),
+    // Errors to #dev-error-alerts (S20-5275). Never active in production, testing or local.
+    'error_alerts' => [
+        'enabled' => env('SLACK_ERROR_ALERTS_ENABLED', true),
+        'window' => 3600,    // seconds between two posts of the same error
+        'per_minute' => 10,  // most posts a service makes in one minute
+    ],
     'external_api_key' => getenv('EXTERNAL_API_KEY'),
 ];

@@ -151,6 +151,35 @@ class SendStepUpCodeJob implements ShouldQueue
 In code, `TestingMode::active()` tells whether the current request or job is testing. Jobs without the trait,
 and queued mailables, run with testing mode off.
 
+## Errors to Slack outside production (S20-5275)
+
+Where `app.env` is not `production`, `prod`, `testing` or `local`, every record logged at `error`, `critical`,
+`alert` or `emergency` is also posted to `#dev-error-alerts`. Laravel logs the exceptions it reports, so
+unhandled exceptions are included. Nothing is needed in the service beyond `SLACK_WEBHOOK`, and the webhook
+must be allowed to post to that channel.
+
+| Env | Config (`shekel.error_alerts.`) | Default | Meaning |
+|---|---|---|---|
+| `SLACK_ERROR_ALERTS_ENABLED` | `enabled` | `true` | `false`, `0`, `off` or `no` switches it off. |
+| | `window` | `3600` | Seconds between two posts of the same error. |
+| | `per_minute` | `10` | Most posts one service makes in a minute. |
+
+A post names the service (`SERVICE_NAME`, else `APP_NAME`), environment, level, exception class, `file:line`
+and up to 300 characters of the message. It never carries a stack trace, request data or the log context.
+
+- **Masking:** e-mail addresses, phone numbers, long digit runs, UUIDs, tokens and long keys, values after
+  names such as `password=` or `first_name:`, URL credentials and query strings, quoted values with a space,
+  digit or `@`, JSON or array dumps, and the statement, bindings and quoted values of SQL errors. A name written
+  into plain text (`Loan declined for Jane Doe`) cannot be recognised: do not log one.
+- **Repeats:** errors with the same class, line and text count as one, whatever ids, numbers and dates they
+  hold. The next post after the window says how many were held back.
+- **Safety:** Slack gets 2 seconds (1 to connect). After a failed post the service leaves Slack alone for a
+  minute. No failure here reaches the request or job, and anything logged while posting is not posted.
+- **State:** kept in `storage/framework/shekel-error-alerts.json` (or the temp directory if that is not
+  writable), not in the cache, so a Redis outage or a tenant store changes nothing. It is per host.
+- A failure that `ShekelBaseService` already posted is not posted again when its exception is logged. Logging
+  only its message text still posts it.
+
 ## Tests
 
 The suite (PHPUnit + Orchestra Testbench) needs no network or database; keys are generated with openssl.
