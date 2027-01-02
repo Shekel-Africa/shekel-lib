@@ -440,7 +440,7 @@ class SlackErrorAlertsTest extends TestCase
     {
         $code = 'require $argv[1]; $state = new Shekel\ShekelLib\ErrorAlerts\ErrorAlertState([$argv[2]]);'
             .'echo $state->admit("same-error", 3600, 100) === null ? "held" : "post";';
-        $command = [PHP_BINARY, '-r', $code, '--', realpath(__DIR__.'/../../vendor/autoload.php'), $this->stateFile];
+        $command = [PHP_BINARY, '-d', 'display_errors=0', '-r', $code, '--', realpath(__DIR__.'/../../vendor/autoload.php'), $this->stateFile];
 
         $processes = [];
         for ($i = 0; $i < 8; $i++) {

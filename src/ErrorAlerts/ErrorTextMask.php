@@ -22,7 +22,7 @@ class ErrorTextMask
 
             // Stack traces, payload dumps and response bodies: drop everything from there on.
             $text = self::replace('/(?:Stack trace:|\[stacktrace\]|(?:^|\R)\s*#0 ).*$/s', '', $text);
-            $text = self::replace('/(?:\{\s*["\'\\\\]|\[\s*[\[{"\']|\barray\s*\(|<(?:!DOCTYPE|html|\?xml)|(?<=response:)\s*\R).*$/is', ' [data removed]', $text);
+            $text = self::replace('/(?:\{\s*["\'\\\\]|\[\s*[\[{"\']|\barray\s*\(|<(?:!DOCTYPE|html|\?xml)|(?:(?<=response:)|(?<=status code \d{3}:))\s*\R).*$/is', ' [data removed]', $text);
 
             if (preg_match('/SQLSTATE|\(SQL: |\(Connection: /', $text)) {
                 $text = self::sql($text);
@@ -32,11 +32,7 @@ class ErrorTextMask
             // URL credentials and query strings.
             $text = self::replace('#\b([a-z][a-z0-9+.\-]*://)[^\s/@]*@#i', '$1[redacted]@', $text);
             $text = self::replace('/\?[^\s\'"`)]*=[^\s\'"`)]*/', '?[query]', $text);
-            $text = self::replace(
-                '/(?<![A-Za-z])((?:api[_\-]?key|secret|passw(?:or)?d|pwd|(?:access|refresh|id)?[_\-]?token|signature|otp|pin|bvn|nin|dob|address|(?:first|last|full|account)[_ \-]?name)(?:[_\-]\w+)?["\']?\s*[:=]\s*)(?:"[^"]*"|\'[^\']*\'|[^\s,;&\[\]{}()]+)/i',
-                '$1[redacted]',
-                $text
-            );
+            $text = self::namedValues($text);
             $text = self::replace('/\b(?:sk|pk|rk|whsec|xox[abprs]|FLWSECK|FLWPUBK|ghp|gho|SG)[\-_.][A-Za-z0-9_\-.]{8,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/', '[token]', $text);
             $text = self::replace('/(?<![\p{L}\p{N}._%+\-])[\p{L}\p{N}._%+\-]+(?:\'[\p{L}\p{N}._%+\-]+)*(?:@|%40)[\p{L}\p{N}.\-]+\.\p{L}{2,}/u', '[email]', $text);
             $text = self::replace('/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i', '[uuid]', $text);
@@ -46,8 +42,8 @@ class ErrorTextMask
                 fn (array $m) => preg_match('/[A-Za-z]/', $m[0]) && preg_match_all('/\d/', $m[0]) >= 3 ? '[token]' : $m[0],
                 $text
             ) ?? self::fail();
-            // Phone numbers, then any other long digit run. An SQLSTATE code stays.
-            $text = self::replace('/(?<![\w.\[])\+?\(?\d(?:[ .\-()]{0,2}\d){7,}(?!\w)/', '[number]', $text);
+            // Phone numbers (and anything shaped like one), then other long digit runs. An SQLSTATE code stays.
+            $text = self::replace('/(?<!\d)\+?\(?\d(?:[ .\-()]{0,2}\d){7,}(?!\d)/', '[number]', $text);
             $text = self::replace('/(?<!SQLSTATE\[)(?<!\d)\d{5,}/', '[number]', $text);
             // Quoted values with a space, an @ or a digit; quoted identifiers stay.
             $text = self::replace('/(?<![\p{L}\p{N}])(["\'])(?=(?:(?!\1)[^\n])*[\s@\d])(?:(?!\1)[^\n]){1,200}\1(?![\p{L}\p{N}])/u', '$1?$1', $text);
@@ -66,6 +62,37 @@ class ErrorTextMask
 
         // A date or time, or a list of ids, is one value however it is written.
         return preg_replace('/#(?:[ :\/.,\-]*#)+/', '#', $text) ?? $text;
+    }
+
+    /** Values written after a field name, such as clientSecret=..., userPin: ... or full_name=... */
+    private static function namedValues(string $text): string
+    {
+        // Ends the field name: an optional quote, then "=", "=>" or ":" (not "::").
+        $is = '["\']?\s*(?:=>|=|:(?!:))\s*)';
+        $quoted = '"[^"]*"|\'[^\']*\'';
+
+        // Credentials: everything up to the next space, whatever delimiters it holds.
+        $text = self::replace(
+            '/(?<![A-Za-z0-9_\-])([A-Za-z0-9_\-]*(?:api[_\-]?key|secret|passw(?:or)?d|pwd|token|signature|cookie)(?:[_\-]\w+|Key|Value)?'
+                .$is.'(?:'.$quoted.'|\S+)/i',
+            '$1[redacted]',
+            $text
+        );
+        // Short codes, only as a word of their own or a camelCase part (userPin, not shipping).
+        $text = self::replace(
+            '/((?:(?<![A-Za-z])(?:otp|pin|bvn|nin|dob)|(?-i:(?<=[a-z])(?:Otp|OTP|Pin|PIN|Bvn|BVN|Nin|NIN|Dob|DOB)))(?:[_\-]\w+|Code|Number)?'
+                .$is.'(?:'.$quoted.'|\S+)/i',
+            '$1[redacted]',
+            $text
+        );
+
+        // Names and addresses hold spaces and commas: up to the next "field=" or the end of the line.
+        return self::replace(
+            '/(?<![A-Za-z0-9_\-])([A-Za-z0-9_\-]*(?:(?:first|last|middle|full|account|customer|user|owner|beneficiary|sender|recipient|dealer|business)[_ \-]?name|surname|address)(?:[_\-]\w+)?'
+                .$is.'(?:'.$quoted.'|(?:(?![,;\s]*\b[A-Za-z_][\w\-]*["\']?\s*[:=])[^\n|])++)/i',
+            '$1[redacted]',
+            $text
+        );
     }
 
     /**

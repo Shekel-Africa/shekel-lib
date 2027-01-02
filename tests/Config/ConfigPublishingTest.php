@@ -4,6 +4,7 @@ namespace Shekel\ShekelLib\Tests\Config;
 
 use Illuminate\Support\ServiceProvider;
 use Orchestra\Testbench\TestCase;
+use Shekel\ShekelLib\ErrorAlerts\ErrorAlertsServiceProvider;
 use Shekel\ShekelLib\ShekelServiceProvider;
 
 /**
@@ -46,6 +47,12 @@ class ConfigPublishingTest extends TestCase
             // Other library providers add their own keys under shekel.
             $this->assertSame([], array_diff(array_keys($defaults), array_keys((array) config($file))), $file);
         }
+    }
+
+    public function test_a_service_gets_the_error_alerts_without_doing_anything(): void
+    {
+        $this->assertTrue($this->app->providerIsLoaded(ErrorAlertsServiceProvider::class));
+        $this->assertTrue(config('shekel.error_alerts.enabled'));
     }
 
     public function test_the_store_secret_is_the_storefront_service_secret(): void

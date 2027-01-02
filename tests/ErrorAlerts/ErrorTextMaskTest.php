@@ -33,6 +33,15 @@ class ErrorTextMaskTest extends TestCase
             'provider key' => ['Key sk_test_abcdefgh12 refused', 'Key [token] refused'],
             'named secrets' => ['api_key=abc123 otp: 4821 bvn=22123456789', 'api_key=[redacted] otp: [redacted] bvn=[redacted]'],
             'named person' => ['first_name=Jane, last_name: "Doe"', 'first_name=[redacted], last_name: [redacted]'],
+            'camel case secrets' => ['clientSecret=abc userPassword: hunter2 authToken=>xyz', 'clientSecret=[redacted] userPassword: [redacted] authToken=>[redacted]'],
+            'password with delimiters' => ['password=ab,c;d&e}f rejected', 'password=[redacted] rejected'],
+            'camel case codes' => ['userPin=4821 otpCode: 99 shipping: late', 'userPin=[redacted] otpCode: [redacted] shipping: late'],
+            'unquoted full name' => ['full_name=Jane Mary Doe, status=failed', 'full_name=[redacted], status=failed'],
+            'unquoted account name' => ['accountName: Jane Doe Ventures', 'accountName: [redacted]'],
+            'unquoted address' => ['address=12 Example Close, Ikeja, Lagos loan_id=7', 'address=[redacted] loan_id=7'],
+            'class names stay' => ['TokenMismatchException: CSRF token mismatch in App\TokenService::issue', 'TokenMismatchException: CSRF token mismatch in App\TokenService::issue'],
+            'phone against punctuation' => ['tel.0801 234 5678 [0801 234 5678]', 'tel.[number] [[number]]'],
+            'laravel http error' => ["HTTP request returned status code 422:\nJane Doe is blocked", 'HTTP request returned status code 422: [data removed]'],
             'url' => ['GET https://u:pw@api.example.com/v3/users?email=jane@example.com failed', 'GET https://[redacted]@api.example.com/v3/users?[query] failed'],
             'quoted name' => ["No user named 'Jane Doe' found", "No user named '?' found"],
             'quoted identifier stays' => ['Undefined array key "email"', 'Undefined array key "email"'],
@@ -74,8 +83,9 @@ class ErrorTextMaskTest extends TestCase
     {
         $this->assertStringContainsString('[email]', ErrorTextMask::mask("\xB1\x31 jane@example.com"));
         $started = microtime(true);
-        foreach (['a', '1 ', "'", '{', 'a.', '+(', 'Ab1'] as $unit) {
+        foreach (['a', '1 ', "'", '{', 'a.', '+(', 'Ab1', ' ', 'address= ', 'token-'] as $unit) {
             ErrorTextMask::mask(str_repeat($unit, 200000));
+            ErrorTextMask::mask('address='.str_repeat($unit, 200000));
         }
         $this->assertLessThan(2.0, microtime(true) - $started);
     }
